@@ -331,6 +331,24 @@ class CRTSettings {
         return true
     }
 
+    /// Puts the user presets in the order the names give. Names that are not
+    /// user presets are ignored, and a user preset the list leaves out keeps its
+    /// place after the others, so a stale list cannot drop one.
+    func reorderUserPresets(to names: [String]) {
+        var byName: [String: PresetData] = [:]
+        for preset in userPresets where byName[preset.name] == nil { byName[preset.name] = preset }
+        var reordered: [PresetData] = []
+        var seen = Set<String>()
+        for name in names {
+            if let preset = byName[name], seen.insert(name).inserted { reordered.append(preset) }
+        }
+        for preset in userPresets where seen.insert(preset.name).inserted { reordered.append(preset) }
+        guard reordered.map(\.name) != userPresets.map(\.name) else { return }
+        userPresets = reordered
+        saveUserPresets()
+        NotificationCenter.default.post(name: .crtPresetsChanged, object: nil)
+    }
+
     func deleteUserPreset(name: String) {
         userPresets.removeAll { $0.name == name }
         if activePresetName == name { activePresetName = nil }

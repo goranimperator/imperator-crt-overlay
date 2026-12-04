@@ -141,6 +141,10 @@ class CRTSettingsViewModel: ObservableObject {
         CRTSettings.shared.deleteUserPreset(name: name)
     }
 
+    func reorderPresets(to names: [String]) {
+        CRTSettings.shared.reorderUserPresets(to: names)
+    }
+
     @objc private func settingsChanged() {
         guard !suppressSync else { return }
         let s = CRTSettings.shared
@@ -356,25 +360,7 @@ struct PopoverContentView: View {
                         }
                     }
 
-                    VStack(spacing: 4) {
-                        ForEach(vm.userPresets, id: \.name) { preset in
-                            PresetRow(
-                                preset: preset,
-                                isActive: vm.currentPresetName == preset.name,
-                                onUpdate: preset.name == vm.basePresetName && vm.basePresetModified
-                                    ? { vm.updateBasePreset() } : nil,
-                                onRename: { showEditPresetAlert(preset.name) },
-                                onDelete: { vm.deletePreset(name: preset.name) }
-                            ) {
-                                vm.applyPreset(preset)
-                            }
-                        }
-                        ForEach(CRTSettings.builtInPresets, id: \.name) { preset in
-                            PresetRow(preset: preset, isActive: vm.currentPresetName == preset.name) {
-                                vm.applyPreset(preset)
-                            }
-                        }
-                    }
+                    PresetListView(onRename: { showEditPresetAlert($0) })
                 }
                 .padding(.top, 8)
             }
@@ -464,6 +450,204 @@ struct PopoverContentView: View {
     }
 }
 
+// MARK: - Preset list with drag to reorder
+
+/// Preset rows you can reorder by dragging, as in imperator-eq: the row you
+/// grab lifts and follows the pointer while the others slide out of its way.
+/// Only your own presets move, among your own slots; the built-in looks stay
+/// where they are below them.
+///
+/// Positioned rows rather than a List or a drop target, and no ScrollView: the
+/// panel sizes to its content's minimum height, so the list states its own.
+struct PresetListView: View {
+    @EnvironmentObject var vm: CRTSettingsViewModel
+    let onRename: (String) -> Void
+
+    /// Display order as preset names. Follows the settings, except while a row
+    /// is lifted, when it is the live order the other rows slide into.
+    @State private var order: [String] = []
+    @State private var lifted: LiftedRow?
+    /// Height of one row, measured off a rendered one.
+    @State private var rowHeight: CGFloat = 25
+
+    private struct LiftedRow {
+        let name: String
+        /// Pointer position in the list's coordinate space.
+        var pointerY: CGFloat
+        /// Pointer minus row centre when lifted, so the row stays where it was
+        /// grabbed instead of jumping to centre on the pointer.
+        let grab: CGFloat
+        let startOrder: [String]
+    }
+
+    private struct RowHeightKey: PreferenceKey {
+        static var defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+            value = max(value, nextValue())
+        }
+    }
+
+    private static let space = "presetList"
+    private static let rowSpacing: CGFloat = 4
+    /// The same settle imperator-eq, imperator-menu-bar-folders and
+    /// imperator-dock-folder use, so they all reorder alike.
+    private static let settle = Animation.spring(response: 0.32, dampingFraction: 0.8)
+
+    private var pitch: CGFloat { rowHeight + Self.rowSpacing }
+
+    private var storeOrder: [String] {
+        vm.userPresets.map(\.name) + CRTSettings.builtInPresets.map(\.name)
+    }
+
+    private var rowCount: Int { vm.userPresets.count + CRTSettings.builtInPresets.count }
+
+    private var listHeight: CGFloat {
+        max(CGFloat(rowCount) * pitch - Self.rowSpacing, 0)
+    }
+
+    private func isBuiltIn(_ name: String) -> Bool { CRTSettings.shared.isBuiltIn(name) }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                ForEach(orderedPresets, id: \.name) { preset in
+                    row(preset)
+                        .frame(width: geo.size.width)
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: RowHeightKey.self, value: g.size.height)
+                        })
+                        .scaleEffect(lifted?.name == preset.name ? 1.03 : 1)
+                        .shadow(
+                            color: .black.opacity(lifted?.name == preset.name ? 0.45 : 0),
+                            radius: lifted?.name == preset.name ? 12 : 0,
+                            y: lifted?.name == preset.name ? 6 : 0
+                        )
+                        .position(x: geo.size.width / 2, y: centerY(of: preset.name))
+                        .zIndex(lifted?.name == preset.name ? 1 : 0)
+                        .animation(Self.settle, value: lifted?.name == preset.name)
+                }
+            }
+            .frame(width: geo.size.width, height: listHeight, alignment: .topLeading)
+            .coordinateSpace(name: Self.space)
+            .onPreferenceChange(RowHeightKey.self) { height in
+                if height > 0 && abs(height - rowHeight) > 0.5 { rowHeight = height }
+            }
+        }
+        .frame(height: listHeight)
+        .onAppear { order = storeOrder }
+        .onChange(of: storeOrder) { names in
+            // Saving, deleting, renaming and a committed reorder all land here.
+            guard lifted == nil, names != order else { return }
+            withAnimation(Self.settle) { order = names }
+        }
+    }
+
+    private var orderedPresets: [PresetData] {
+        let all = vm.userPresets + CRTSettings.builtInPresets
+        let byName = Dictionary(all.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        var result: [PresetData] = []
+        for name in order {
+            if let preset = byName[name], seen.insert(name).inserted { result.append(preset) }
+        }
+        for preset in all where seen.insert(preset.name).inserted { result.append(preset) }
+        return result
+    }
+
+    @ViewBuilder
+    private func row(_ preset: PresetData) -> some View {
+        if isBuiltIn(preset.name) {
+            PresetRow(preset: preset, isActive: vm.currentPresetName == preset.name) {
+                vm.applyPreset(preset)
+            }
+        } else {
+            PresetRow(
+                preset: preset,
+                isActive: vm.currentPresetName == preset.name,
+                onUpdate: preset.name == vm.basePresetName && vm.basePresetModified
+                    ? { vm.updateBasePreset() } : nil,
+                onRename: { onRename(preset.name) },
+                onDelete: { vm.deletePreset(name: preset.name) },
+                isReorderable: true
+            ) {
+                vm.applyPreset(preset)
+            }
+            // minimumDistance 3, so a click that does not move still reaches the
+            // row's own tap and its buttons.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
+                    .onChanged { value in drag(preset.name, value) }
+                    .onEnded { _ in drop() }
+            )
+            .accessibilityAction(named: "Move Up") { move(preset.name, by: -1) }
+            .accessibilityAction(named: "Move Down") { move(preset.name, by: 1) }
+        }
+    }
+
+    private func centerY(of name: String) -> CGFloat {
+        if let lifted, lifted.name == name {
+            // Follows the pointer, but stays among your own presets: it never
+            // rides over the built-in rows, which it cannot be dropped on.
+            let centre = lifted.pointerY - lifted.grab
+            guard let range = movableRange else { return centre }
+            return min(max(centre, CGFloat(range.lowerBound) * pitch + rowHeight / 2),
+                       CGFloat(range.upperBound) * pitch + rowHeight / 2)
+        }
+        let index = order.firstIndex(of: name) ?? order.count
+        return CGFloat(index) * pitch + rowHeight / 2
+    }
+
+    /// The slots your own presets may take: the built-in ones stay where they are.
+    private var movableRange: ClosedRange<Int>? {
+        let slots = order.indices.filter { !isBuiltIn(order[$0]) }
+        guard let first = slots.first, let last = slots.last else { return nil }
+        return first...last
+    }
+
+    private func drag(_ name: String, _ value: DragGesture.Value) {
+        if lifted == nil {
+            lifted = LiftedRow(
+                name: name,
+                pointerY: value.startLocation.y,
+                grab: value.startLocation.y - centerY(of: name),
+                startOrder: order
+            )
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        }
+        guard var current = lifted, current.name == name, let range = movableRange else { return }
+        current.pointerY = value.location.y
+        lifted = current
+
+        let rowCenter = current.pointerY - current.grab
+        let target = min(max(Int((rowCenter / pitch).rounded(.down)), range.lowerBound), range.upperBound)
+        if let from = order.firstIndex(of: name), from != target {
+            withAnimation(Self.settle) {
+                order.remove(at: from)
+                order.insert(name, at: target)
+            }
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+    }
+
+    private func drop() {
+        guard let current = lifted else { return }
+        withAnimation(Self.settle) { lifted = nil }
+        if order != current.startOrder { vm.reorderPresets(to: order) }
+    }
+
+    /// The keyboard and VoiceOver path: a row only a pointer can move is half a control.
+    private func move(_ name: String, by step: Int) {
+        guard let from = order.firstIndex(of: name), let range = movableRange else { return }
+        let to = min(max(from + step, range.lowerBound), range.upperBound)
+        guard to != from else { return }
+        withAnimation(Self.settle) {
+            order.remove(at: from)
+            order.insert(name, at: to)
+        }
+        vm.reorderPresets(to: order)
+    }
+}
+
 // MARK: - Reusable components
 
 struct SettingsSlider: View {
@@ -541,13 +725,24 @@ struct PresetRow: View {
     /// Set only on the user's own presets: the pencil and trash under the pointer.
     var onRename: (() -> Void)? = nil
     var onDelete: (() -> Void)? = nil
+    /// Your own presets can be dragged, and show a grip for it; the built-in
+    /// ones keep an empty slot of the same width, so the names line up.
+    var isReorderable = false
     let action: () -> Void
 
     @State private var isHovered = false
+    @State private var showConfirmDelete = false
 
     var body: some View {
         HStack {
             HStack(spacing: 6) {
+                if isReorderable {
+                    DragGrip()
+                        .foregroundStyle(.tertiary)
+                        .help("Drag to reorder")
+                } else {
+                    Color.clear.frame(width: DragGrip.width, height: 1)
+                }
                 ActiveDot(isActive: isActive)
                 Text(preset.name)
                     .font(.system(size: 10, weight: isActive ? .medium : .regular))
@@ -556,37 +751,89 @@ struct PresetRow: View {
 
             Spacer()
 
-            if let onUpdate {
-                // Its own button inside the tappable row: a click on the pill
-                // updates the preset and does not also re-apply it.
-                Button(action: onUpdate) {
-                    Text("Update")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(AppColors.brand))
-                        .contentShape(Capsule())
+            // Pill, pencil and trash share one trailing group whose spacing
+            // collapses with the buttons, so at rest the last thing in the row
+            // sits on the margin and, once they have slid in, it is still the
+            // last thing, on the same margin. Spacing left at a constant would
+            // hold open the gap where the hidden buttons are. The same slide as
+            // imperator-eq.
+            let hasTools = onRename != nil && onDelete != nil
+            let showsTools = isHovered && hasTools
+            HStack(spacing: showsTools ? 8 : 0) {
+                if let onUpdate {
+                    // Its own button inside the tappable row: a click on the pill
+                    // updates the preset and does not also re-apply it.
+                    Button(action: onUpdate) {
+                        Text("Update")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(AppColors.brand))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Save the current values into this preset")
                 }
-                .buttonStyle(.plain)
-            }
 
-            if isHovered, let onRename, let onDelete {
-                HStack(spacing: 8) {
-                    HoverButton(action: onRename) {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 10))
+                if let onRename, let onDelete {
+                    HStack(spacing: showsTools ? 8 : 0) {
+                        HoverButton(action: onRename) {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 10))
+                        }
+                        .frame(width: showsTools ? nil : 0)
+                        .opacity(showsTools ? 1 : 0)
+                        .clipped()
+                        .allowsHitTesting(showsTools)
+                        .accessibilityHidden(!showsTools)
+
+                        HoverButton(action: { showConfirmDelete = true }) {
+                            Image(systemName: "trash")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.red.opacity(0.7))
+                        }
+                        .frame(width: showsTools ? nil : 0)
+                        .opacity(showsTools ? 1 : 0)
+                        .clipped()
+                        .allowsHitTesting(showsTools)
+                        .accessibilityHidden(!showsTools)
                     }
-                    HoverButton(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.red.opacity(0.7))
+                    .alert("Delete preset?", isPresented: $showConfirmDelete) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Delete", role: .destructive, action: onDelete)
+                    } message: {
+                        Text("Delete \"\(preset.name)\"? This cannot be undone.")
                     }
                 }
             }
+            .animation(.easeInOut(duration: 0.15), value: showsTools)
         }
         .listRow(isHovered: $isHovered, onTap: action)
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Six dots in two columns of three, the grip of a row that can be dragged.
+/// Carries no colour of its own: the caller sets `foregroundStyle`. The same
+/// grip as imperator-eq.
+struct DragGrip: View {
+    private static let dot: CGFloat = 3.5
+    private static let columnGap: CGFloat = 1.5
+    private static let rowGap: CGFloat = 2.5
+
+    /// Two dots and the gap between them.
+    static let width: CGFloat = dot * 2 + columnGap
+
+    var body: some View {
+        VStack(spacing: Self.rowGap) {
+            ForEach(0..<3, id: \.self) { _ in
+                HStack(spacing: Self.columnGap) {
+                    Circle().frame(width: Self.dot, height: Self.dot)
+                    Circle().frame(width: Self.dot, height: Self.dot)
+                }
+            }
+        }
     }
 }
 

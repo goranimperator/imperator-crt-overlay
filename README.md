@@ -76,7 +76,7 @@ Click the menu bar icon to open the panel.
 | Static | Horizontal jump and tearing |
 | Size | Scale of the pattern: the pitch of the scanlines, the RGB grid, the VHS bands and the static blocks |
 | Screens | One switch per display. A display the app has not seen before starts on |
-| Presets | Your own presets and the Save button on top, the built-in looks below them. A preset holds every slider, Intensity included. Saving under an existing name overwrites that preset. Change a slider while one of your own presets is selected and an Update button appears on its row, which saves the changes into it. A pencil on each of your own presets renames it |
+| Presets | Your own presets and the Save button on top, the built-in looks below them. A preset holds every slider, Intensity included. Saving under an existing name overwrites that preset. Change a slider while one of your own presets is selected and an Update button appears on its row, which saves the changes into it. A pencil on each of your own presets renames it, and a trash deletes it after asking. Drag your own presets up and down to reorder them: the row lifts and the others slide out of its way. The built-in looks stay where they are |
 
 Settings are written to `UserDefaults` under `crt.*` keys and survive a restart, the Activate switch included: the overlay comes back on or off the way you left it.
 

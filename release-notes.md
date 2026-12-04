@@ -7,6 +7,8 @@ right edge, and presets are radio rows with the save button above them. A red do
 active preset's name on the Presets title row. Pencil and trash show when you point at one of
 your own presets.
 
+You can drag your own presets up and down to reorder them, the way Imperator EQ does it: the row lifts under the pointer and the others slide out of its way. Your own presets show a grip on the left, the pencil and trash slide in when you point at a row, and the trash asks before it deletes.
+
 The Activate switch is now remembered. If you turn the overlay off, it stays off after a
 restart instead of always starting on.
 
