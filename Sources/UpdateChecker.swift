@@ -50,6 +50,10 @@ final class UpdateChecker: NSObject, ObservableObject {
     static let enabledKey = "checkForUpdates"
     private static let lastCheckKey = "lastUpdateCheck"
     private static let notifiedKey = "notifiedUpdateVersion"
+    /// The newest release found, kept so a relaunch, or a later check that
+    /// fails, does not make the update row vanish while the update is still out.
+    private static let knownVersionKey = "latestKnownVersion"
+    private static let knownPageKey = "latestKnownPage"
     private static let interval: TimeInterval = 24 * 60 * 60
     private static let latestURL = URL(string: "https://api.github.com/repos/\(repoSlug)/releases/latest")!
 
@@ -67,6 +71,7 @@ final class UpdateChecker: NSObject, ObservableObject {
 
     func start() {
         UNUserNotificationCenter.current().delegate = self
+        restoreKnownUpdate()
         // An hourly tick that only checks once a day has passed, so a Mac that
         // slept through the 24-hour mark still checks soon after it wakes, and
         // a failed check is retried within the hour.
@@ -75,6 +80,20 @@ final class UpdateChecker: NSObject, ObservableObject {
             Task { @MainActor in UpdateChecker.shared.checkIfDue() }
         }
         checkIfDue()
+    }
+
+    /// Brings back an update found earlier, as long as it is still newer than
+    /// the running version.
+    private func restoreKnownUpdate() {
+        let d = UserDefaults.standard
+        guard let version = d.string(forKey: Self.knownVersionKey),
+              let page = d.string(forKey: Self.knownPageKey).flatMap(URL.init(string:)),
+              Self.isNewer(version, than: Self.currentVersion) else {
+            d.removeObject(forKey: Self.knownVersionKey)
+            d.removeObject(forKey: Self.knownPageKey)
+            return
+        }
+        status = .available(Release(version: version, page: page))
     }
 
     func checkIfDue() {
@@ -88,6 +107,9 @@ final class UpdateChecker: NSObject, ObservableObject {
     /// and so runs even with the daily check switched off.
     func check() async {
         guard status != .checking else { return }
+        // A failed check leaves a known update showing instead of replacing it.
+        let previous = status
+        let onFailure: Status = available != nil ? previous : .failed
         status = .checking
 
         var request = URLRequest(url: Self.latestURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
@@ -97,7 +119,7 @@ final class UpdateChecker: NSObject, ObservableObject {
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                status = .failed
+                status = onFailure
                 return
             }
             let latest = try JSONDecoder().decode(LatestRelease.self, from: data)
@@ -107,14 +129,18 @@ final class UpdateChecker: NSObject, ObservableObject {
 
             let version = latest.tagName.hasPrefix("v") ? String(latest.tagName.dropFirst()) : latest.tagName
             guard Self.isNewer(version, than: Self.currentVersion) else {
+                UserDefaults.standard.removeObject(forKey: Self.knownVersionKey)
+                UserDefaults.standard.removeObject(forKey: Self.knownPageKey)
                 status = .upToDate
                 return
             }
             let release = Release(version: version, page: latest.htmlURL)
+            UserDefaults.standard.set(version, forKey: Self.knownVersionKey)
+            UserDefaults.standard.set(release.page.absoluteString, forKey: Self.knownPageKey)
             status = .available(release)
             await notifyOnce(release)
         } catch {
-            status = .failed
+            status = onFailure
         }
     }
 
@@ -126,10 +152,15 @@ final class UpdateChecker: NSObject, ObservableObject {
     }
 
     /// Numeric comparison, component by component, so 1.0.10 is newer than
-    /// 1.0.9. A missing component counts as 0.
+    /// 1.0.9. A missing component counts as 0, and a suffix such as -rc1 is
+    /// ignored.
     nonisolated static func isNewer(_ candidate: String, than current: String) -> Bool {
-        let a = candidate.split(separator: ".").map { Int($0) ?? 0 }
-        let b = current.split(separator: ".").map { Int($0) ?? 0 }
+        // Leading digits of each component, so 1.0.6-rc1 reads as 1.0.6.
+        func parts(_ v: String) -> [Int] {
+            v.split(separator: ".").map { Int($0.prefix(while: \.isNumber)) ?? 0 }
+        }
+        let a = parts(candidate)
+        let b = parts(current)
         for index in 0..<max(a.count, b.count) {
             let x = index < a.count ? a[index] : 0
             let y = index < b.count ? b[index] : 0

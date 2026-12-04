@@ -291,6 +291,8 @@ class CRTSettings {
     /// Saves the current values under `name`. An existing user preset with the
     /// same name is overwritten in place.
     func saveCurrentAsPreset(name: String) {
+        // The Save dialog refuses these too; the model does not rely on it.
+        guard !isBuiltIn(name) else { return }
         let preset = currentValues(named: name)
         if let idx = userPresets.firstIndex(where: { $0.name == name }) {
             userPresets[idx] = preset
@@ -383,6 +385,7 @@ class CRTSettings {
            activePresetName == nil || activePresetName == base {
             basePresetName = base
         }
+        let hadSavedScreens = d.array(forKey: "crt.enabledScreens") != nil
         if let ids = d.array(forKey: "crt.enabledScreens") as? [Int] {
             enabledScreens = Set(ids.map { UInt32($0) })
         }
@@ -396,7 +399,9 @@ class CRTSettings {
             // display is connected does everything start on. That case used to
             // leave the overlay switched on but drawing on no screen at all.
             knownScreens = enabledScreens.union(connected)
-            if enabledScreens.isDisjoint(with: connected) {
+            // An empty saved list means every display was switched off on
+            // purpose, and stays that way.
+            if !hadSavedScreens || (!enabledScreens.isEmpty && enabledScreens.isDisjoint(with: connected)) {
                 enabledScreens.formUnion(connected)
             }
         }

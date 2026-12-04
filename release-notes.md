@@ -7,5 +7,14 @@ right edge, and presets are radio rows with the save button above them. A red do
 active preset's name on the Presets title row. Pencil and trash show when you point at one of
 your own presets.
 
+Fixes:
+
+- A newer version found by the update check now stays in the panel after a restart, and a failed check no longer hides it.
+- The update status text is readable: it is no longer drawn in dark red.
+- A version tag with a suffix such as -rc1 compares by its numbers.
+- Upgrading no longer switches the overlay back on for displays you had turned off.
+- A look with no moving effect draws its first frame reliably.
+- The app shows a message instead of crashing if its menu bar icon or Metal shader cannot load.
+
 Ad-hoc signed, so Gatekeeper blocks the first launch: right-click the app and choose Open, or
 run `xattr -dr com.apple.quarantine "/Applications/Imperator CRT Overlay.app"`.

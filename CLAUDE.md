@@ -122,7 +122,7 @@ This app follows the Imperator Apps BrandBook (`github.com:goranimperator/impera
 - **Hover cursor**: never change it. No `pointerStyle`, no `NSCursor.push()`/`pop()`, no
   `linkPointer()` helper. macOS does not put a hand on a control, so neither does this app.
   `scripts/check-pointer.mjs` gates this.
-- **Update checker is deliberate, keep it.** One `GET` a day to
+- **Update checker is deliberate, keep it.** One `GET` a day (a failed check retries on the next hourly tick) to
   `api.github.com/repos/goranimperator/imperator-crt-overlay/releases/latest` is the app's only
   network traffic. It sends nothing but the app name and version as User-Agent. Do not widen
   what it sends and do not remove it as unrequested network code. On by default with a switch
@@ -130,7 +130,8 @@ This app follows the Imperator Apps BrandBook (`github.com:goranimperator/impera
   permission is asked only when there is an update, one notification per version
   (`notifiedUpdateVersion`). Links open only for `https://github.com`. Versions compare
   numerically per component. Only a successful check counts toward the day
-  (`lastUpdateCheck`). Installing stays manual: the app is not notarized and Sparkle is ruled
+  (`lastUpdateCheck`). A newer release found is kept in `latestKnownVersion` and
+  `latestKnownPage`, restored at launch and left showing when a later check fails. Installing stays manual: the app is not notarized and Sparkle is ruled
   out (third-party library, key per app). Needs the repo public and a `.app` bundle.
 - **LSUIElement = true**: No Dock icon. Menu bar only.
 - **Remote**: GitHub at `github.com:goranimperator/imperator-crt-overlay.git`

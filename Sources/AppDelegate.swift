@@ -111,6 +111,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let show = settings.isActive && settings.isScreenEnabled(window.displayID)
         // Only on a change: this runs for every settings notification, which a
         // slider drag sends many times a second.
+        let justShown = show && !window.isVisible
         if show, !window.isVisible {
             window.orderFrontRegardless()
         } else if !show, window.isVisible {
@@ -120,6 +121,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         view.isPaused = !show || !settings.isAnimated
         if show, view.isPaused {
             view.draw()
+            // A window just ordered front may not have its drawable yet, and a
+            // paused view never draws again by itself, so draw once more after
+            // layout. Only then: this runs for every slider event too.
+            if justShown {
+                DispatchQueue.main.async { [weak view] in
+                    if let view, view.isPaused { view.draw() }
+                }
+            }
         }
     }
 

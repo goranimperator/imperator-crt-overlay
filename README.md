@@ -52,7 +52,7 @@ the app with the system without a permission prompt.
 
 ## Network
 
-One request a day, the update check: a `GET` to
+One request a day, the update check (a failed check retries on the next hourly tick): a `GET` to
 `api.github.com/repos/goranimperator/imperator-crt-overlay/releases/latest`. It sends nothing
 but the app's name and version as the User-Agent GitHub requires. No telemetry, no analytics,
 nothing about you. Turn it off with **Check for updates** in the panel.
@@ -83,6 +83,8 @@ Settings are written to `UserDefaults` under `crt.*` keys and survive a restart,
 ### Updates
 
 Once a day the app asks GitHub for the latest release and compares it with its own version.
+A failed check does not count toward the day, so it retries within the hour. A newer version
+stays in the panel across restarts until you install it.
 A newer one shows in the panel's Updates section and as one notification per version. The
 Download button and the notification open the release page, nothing more. **Check Now** runs
 even with the daily check switched off.

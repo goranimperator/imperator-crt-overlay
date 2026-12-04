@@ -268,19 +268,38 @@ class CRTMetalView: MTKView, MTKViewDelegate {
         (self.layer as? CAMetalLayer)?.isOpaque = false
 
         commandQueue = device.makeCommandQueue()
-        let library = try! device.makeLibrary(source: shaderSource, options: nil)
+        guard let library = try? device.makeLibrary(source: shaderSource, options: nil) else {
+            Self.failSetup()
+            return
+        }
 
         let desc = MTLRenderPipelineDescriptor()
         desc.vertexFunction = library.makeFunction(name: "crt_vertex")
         desc.fragmentFunction = library.makeFunction(name: "crt_fragment")
         desc.colorAttachments[0].pixelFormat = self.colorPixelFormat
 
-        pipelineState = try! device.makeRenderPipelineState(descriptor: desc)
+        guard let state = try? device.makeRenderPipelineState(descriptor: desc) else {
+            Self.failSetup()
+            return
+        }
+        pipelineState = state
         startTime = CFAbsoluteTimeGetCurrent()
     }
 
+    /// The shader or its pipeline would not build on this GPU. Say so and quit,
+    /// as for a missing Metal device, instead of crashing without a message.
+    private static func failSetup() {
+        let alert = NSAlert()
+        alert.messageText = "The CRT effect could not start"
+        alert.informativeText = "Imperator CRT Overlay could not build its Metal shader on this GPU."
+        alert.runModal()
+        NSApp.terminate(nil)
+    }
+
     func draw(in view: MTKView) {
-        guard let drawable = currentDrawable,
+        // Nothing to draw with when setup failed and the alert is still up.
+        guard pipelineState != nil,
+              let drawable = currentDrawable,
               let descriptor = currentRenderPassDescriptor else { return }
 
         let s = CRTSettings.shared

@@ -727,7 +727,9 @@ struct UpdatesSection: View {
             HStack(spacing: 8) {
                 Text(statusText)
                     .font(.caption)
-                    .foregroundStyle(checker.available == nil ? Color.secondary : AppColors.brand)
+                    // Not brand red: it measures about 1.7:1 on this panel, far
+                    // below the 4.5:1 that small text needs.
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
                 if let update = checker.available {
@@ -868,8 +870,8 @@ class StatusBarController: NSObject {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = statusItem.button else { return }
 
-        if let iconPath = Bundle.main.pathForImageResource("menubar-icon") {
-            let img = NSImage(byReferencingFile: iconPath)!
+        if let iconPath = Bundle.main.pathForImageResource("menubar-icon"),
+           let img = NSImage(byReferencingFile: iconPath) {
             img.isTemplate = true
             // A 13pt glyph, drawn on whole pixels at 1x and 2x so its 1pt lines
             // stay sharp. Imperator AirDrop's glyph is 13.1pt tall. The canvas
