@@ -352,9 +352,9 @@ class CRTSettings {
             return
         }
         isBatchUpdate = true
-        // Always on at launch, by design (ae423eb), so the on/off state is not
-        // stored.
-        isActive = true
+        // Stored: the overlay comes back the way it was left. A
+        // build that never stored it, or a first run, starts on.
+        isActive = d.object(forKey: "crt.isActive") as? Bool ?? true
         intensity = d.object(forKey: "crt.intensity") != nil ? d.float(forKey: "crt.intensity") : 0.5
         scanlineIntensity = d.float(forKey: "crt.scanlineIntensity")
         vignetteIntensity = d.float(forKey: "crt.vignetteIntensity")
@@ -420,6 +420,7 @@ class CRTSettings {
     private func save() {
         let d = UserDefaults.standard
         d.set(2, forKey: "crt.version")
+        d.set(isActive, forKey: "crt.isActive")
         d.set(intensity, forKey: "crt.intensity")
         d.set(scanlineIntensity, forKey: "crt.scanlineIntensity")
         d.set(vignetteIntensity, forKey: "crt.vignetteIntensity")

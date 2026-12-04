@@ -105,6 +105,8 @@ This app follows the Imperator Apps BrandBook (`github.com:goranimperator/impera
   loop behind a switched-off overlay cost about 11% of the GPU.
 - **Shader time wraps every 60 s.** Past about two minutes the Float products inside
   `hash21` lose every fractional bit and the VHS and static effects die.
+- **Activate state is stored** (`crt.isActive`). The overlay starts the way it was left; a first
+  run, or a build that predates the key, starts on.
 - **Screens**: `crt.knownScreens` remembers every display seen. A new display starts on; one
   the user switched off stays off.
 - **Dialogs from the panel are sheets on it** (`beginSheetModal(for:)`), never `runModal()`.

@@ -7,6 +7,9 @@ right edge, and presets are radio rows with the save button above them. A red do
 active preset's name on the Presets title row. Pencil and trash show when you point at one of
 your own presets.
 
+The Activate switch is now remembered. If you turn the overlay off, it stays off after a
+restart instead of always starting on.
+
 Fixes:
 
 - A newer version found by the update check now stays in the panel after a restart, and a failed check no longer hides it.
