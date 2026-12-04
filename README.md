@@ -12,8 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/effect.jpg" width="430" alt="A video playing under the CRT and VHS overlay">
-  <img src="screenshots/effect-2.jpg" width="430" alt="The same video a few seconds earlier, under the overlay">
+  <img src="screenshots/effect.jpg" width="700" alt="A video playing under the CRT and VHS overlay">
 </p>
 
 ## What it is
