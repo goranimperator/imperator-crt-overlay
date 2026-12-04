@@ -6,6 +6,15 @@
 
 <p align="center">A macOS menu bar app that lays a live CRT and VHS effect over your screen.</p>
 
+<p align="center">
+  <img src="screenshots/panel-off.png" width="340" alt="The panel with Activate switched off, the body faded">
+  <img src="screenshots/panel-on.png" width="340" alt="The panel with Activate switched on">
+</p>
+
+<p align="center">
+  <img src="screenshots/effect.jpg" width="700" alt="A video playing under the CRT and VHS overlay">
+</p>
+
 ## What it is
 
 The app draws a transparent overlay on top of everything else: scanlines, darkened tube
