@@ -94,7 +94,7 @@ Settings are written to `UserDefaults` under `crt.*` keys and survive a restart,
 Once a day the app asks GitHub for the latest release and compares it with its own version.
 A failed check does not count toward the day, so it retries within the hour. A newer version
 stays in the panel across restarts until you install it.
-A newer one shows in the panel's Updates section and as one notification per version. The
+A newer one shows in the panel's UPDATES section, which opens itself the first time an update appears, and as one notification per version. The
 Download button and the notification open the release page, nothing more. **Check Now** runs
 even with the daily check switched off.
 

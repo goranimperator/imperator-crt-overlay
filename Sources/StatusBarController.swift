@@ -845,13 +845,15 @@ struct CollapsibleHeader: View {
     /// behind a brand red dot: PRESETS names the active preset.
     var detail: String?
     @Binding var isExpanded: Bool
+    /// The title in brand red: UPDATES while an update is waiting.
+    var highlight = false
 
     var body: some View {
         Button(action: { isExpanded.toggle() }) {
             HStack(spacing: 8) {
                 Text(title)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(highlight ? AppColors.brand : Color.secondary)
                 if let detail {
                     HStack(spacing: 6) {
                         Circle()
@@ -950,13 +952,47 @@ struct LaunchAtLoginToggle: View {
     }
 }
 
-/// The update check: a row when a newer release is out, the switch for the
-/// daily check, and Check Now. Rigid rows only, the panel sizes to them.
+/// The update checker's two rows behind an UPDATES accordion (brandbook 7.4):
+/// collapsed, the last band of the panel body above the footer divider. It opens
+/// itself the first time an update shows, once per launch, because this row is
+/// the only place an available update appears for a user who denied the
+/// notification permission.
+///
+/// No animation, on purpose: the panel resizes its window instantly, and an
+/// animated reveal would open the panel around an empty gap. Rigid rows only,
+/// the panel sizes to them.
 struct UpdatesSection: View {
     @ObservedObject private var checker = UpdateChecker.shared
     @AppStorage(UpdateChecker.enabledKey) private var checkForUpdates: Bool = true
+    @State private var updatesExpanded = false
+    @State private var autoExpanded = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CollapsibleHeader(title: "UPDATES", isExpanded: $updatesExpanded,
+                              highlight: checker.available != nil)
+                .padding(.horizontal, 16)
+                .padding(.top, 12.5)
+                .padding(.bottom, updatesExpanded ? 0 : 12.5)
+
+            if updatesExpanded {
+                updateRows
+                    .padding(.top, 12)
+                    .padding(.bottom, 13)
+            }
+        }
+        .onAppear { expandOnce(for: checker.status) }
+        .onChange(of: checker.status) { status in expandOnce(for: status) }
+    }
+
+    private func expandOnce(for status: UpdateChecker.Status) {
+        if case .available = status, !autoExpanded {
+            autoExpanded = true
+            updatesExpanded = true
+        }
+    }
+
+    private var updateRows: some View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Text("Check for updates")
@@ -993,17 +1029,18 @@ struct UpdatesSection: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
+    /// A 340pt panel row has no room for both versions, so the panel drops the
+    /// "you have" half.
     private var statusText: String {
         let current = UpdateChecker.currentVersion
         switch checker.status {
         case .idle: return "Version \(current)"
-        case .checking: return "Checking..."
+        case .checking: return "Checking\u{2026}"
         case .upToDate: return "Up to date, version \(current)"
         case .failed: return "Could not reach GitHub"
-        case .available(let release): return "Version \(release.version) is out, you have \(current)"
+        case .available(let release): return "Version \(release.version) is available"
         }
     }
 }
