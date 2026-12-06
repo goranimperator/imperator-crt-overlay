@@ -845,15 +845,13 @@ struct CollapsibleHeader: View {
     /// behind a brand red dot: PRESETS names the active preset.
     var detail: String?
     @Binding var isExpanded: Bool
-    /// The title in brand red: UPDATES while an update is waiting.
-    var highlight = false
 
     var body: some View {
         Button(action: { isExpanded.toggle() }) {
             HStack(spacing: 8) {
                 Text(title)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(highlight ? AppColors.brand : Color.secondary)
+                    .foregroundStyle(.secondary)
                 if let detail {
                     HStack(spacing: 6) {
                         Circle()
@@ -969,8 +967,10 @@ struct UpdatesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CollapsibleHeader(title: "UPDATES", isExpanded: $updatesExpanded,
-                              highlight: checker.available != nil)
+            // Title stays .secondary even while an update waits. The brandbook
+            // allows brand red here, but red text measures about 1.7:1 on this
+            // panel; the accordion opening itself carries the news.
+            CollapsibleHeader(title: "UPDATES", isExpanded: $updatesExpanded)
                 .padding(.horizontal, 16)
                 .padding(.top, 12.5)
                 .padding(.bottom, updatesExpanded ? 0 : 12.5)
