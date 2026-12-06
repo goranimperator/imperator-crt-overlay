@@ -967,9 +967,9 @@ struct UpdatesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Title stays .secondary even while an update waits. The brandbook
-            // allows brand red here, but red text measures about 1.7:1 on this
-            // panel; the accordion opening itself carries the news.
+            // Title stays .secondary even while an update waits, as brandbook 7.4
+            // now requires: red text measures about 1.7:1 on this panel, under
+            // the 4.5:1 WCAG AA asks for. The accordion opening carries the news.
             CollapsibleHeader(title: "UPDATES", isExpanded: $updatesExpanded)
                 .padding(.horizontal, 16)
                 .padding(.top, 12.5)
