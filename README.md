@@ -31,8 +31,7 @@ Everything lives in the menu bar. There is no Dock icon and no window to manage.
 - Open at Login toggle
 - A daily check for a newer release, with a switch to turn it off
 
-Requires macOS 13 or later, Apple silicon. Built and tested on macOS 27 only, older versions
-are expected to work but have not been verified.
+Requires macOS 27.3 or later, Apple silicon. Built and tested on macOS 27.3.
 
 Install at your own risk. The app is not notarized and carries no Apple Developer signature,
 so macOS cannot vouch for it. It is provided as is, with no warranty, under the MIT license.
@@ -131,21 +130,20 @@ Replaces the two panel screenshots in `screenshots/` with the real panel, captur
 window with Activate off and on. The app runs without saving anything, so your own settings stay
 as they are. The terminal that runs it needs Screen Recording permission.
 
-The build stamps the binary with the current SDK while keeping the deployment target at
-macOS 13:
+The build stamps the binary with the installed SDK, separately from the deployment target of
+macOS 27.3:
 
 ```
-minos 13.0
-  sdk 27.x
+minos 27.3
+  sdk 27.3
 ```
 
 Both halves matter. AppKit picks which generation of a control to draw from the `sdk` field
 in `LC_BUILD_VERSION`, not from the macOS it is running on, so a binary stamped with an old
-SDK draws old switches and old control chrome forever. The `minos` half is what lets the app
-launch at all below macOS 27: without an explicit `-target`, swiftc stamps the minimum with
-the toolchain's own version, which would have made the app refuse to start on the macOS 13
-this `Info.plist` advertises. `-platform_version` then pins the SDK rather than leaving it to
-the linker default. Check both with:
+SDK draws old switches and old control chrome forever. The `minos` half has to match the macOS
+27.3 this `Info.plist` advertises: without an explicit `-target`, swiftc stamps the minimum
+with the toolchain's own version. `-platform_version` then pins the SDK rather than leaving it
+to the linker default, so the stamp follows each Xcode upgrade. Check both with:
 
 ```bash
 otool -l "build/Imperator CRT Overlay.app/Contents/MacOS/CRTImperator" | grep -A4 LC_BUILD_VERSION

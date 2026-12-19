@@ -26,8 +26,8 @@ const sources = readdirSync("Sources")
 const sdk = execSync("xcrun --sdk macosx --show-sdk-version", { encoding: "utf8" }).trim();
 execSync(
   `swiftc ${sources.map((s) => JSON.stringify(s)).join(" ")} ${JSON.stringify(probe)} ` +
-    `-target arm64-apple-macos13.0 ` +
-    `-Xlinker -platform_version -Xlinker macos -Xlinker 13.0 -Xlinker ${sdk} ` +
+    `-target arm64-apple-macos27.3 ` +
+    `-Xlinker -platform_version -Xlinker macos -Xlinker 27.3 -Xlinker ${sdk} ` +
     `-framework AppKit -framework Metal -framework MetalKit ` +
     `-framework QuartzCore -suppress-warnings -o ${JSON.stringify(bin)}`,
   { stdio: "inherit" }

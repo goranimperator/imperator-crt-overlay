@@ -23,7 +23,7 @@ const mustHave = [
   "## Release",
   "## Layout",
   "## License",
-  "macOS 13",
+  "macOS 27.3",
   "not notarized",
   "make build",
   "com.goranimperator.ImperatorCRTOverlay",

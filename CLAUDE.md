@@ -84,10 +84,10 @@ This app follows the Imperator Apps BrandBook (`github.com:goranimperator/impera
 - **No Xcode**: Build uses `swiftc` directly. Asset catalogs require `actool` (full Xcode); the Makefile has a fallback `|| true`.
 - **Shader changes**: The Metal shader is an inline string in CRTMetalView.swift. The `Uniforms` struct in Swift and the shader `struct Uniforms` must stay in sync: field order matters for Metal buffer layout. Bind it with `MemoryLayout<Uniforms>.stride`, not `size`.
 - **Ad-hoc codesigning** is mandatory (`codesign --sign - --force --deep`) or Gatekeeper blocks the app.
-- **Build stamp** must read `minos 13.0 / sdk 27.x (whatever SDK is installed, the gates check the 27 generation)`. Two separate flags produce it, and both
-  are load-bearing. `-target arm64-apple-macos13.0` sets `minos`: without it swiftc stamps the
+- **Build stamp** must read `minos 27.3 / sdk 27.x (whatever SDK is installed, the gates check the 27 generation)`. Two separate flags produce it, and both
+  are load-bearing. `-target arm64-apple-macos27.3` sets `minos`: without it swiftc stamps the
   minimum with the toolchain's version (measured: `minos 27.0`), which contradicts
-  `LSMinimumSystemVersion 13.0` and stops the app launching below macOS 27.
+  `LSMinimumSystemVersion 27.3`.
   `-platform_version` pins `sdk` explicitly instead of trusting the linker default, and `sdk`
   is what AppKit reads to decide which generation of control to draw. Verify after any
   Makefile edit:

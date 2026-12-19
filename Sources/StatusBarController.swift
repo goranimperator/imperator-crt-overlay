@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import SwiftUI
 import ServiceManagement
 
@@ -894,17 +895,43 @@ extension View {
     }
 }
 
+/// Brandbook 7.2: the login item behind the Open at Login switch, one shared value.
+@MainActor
+@Observable
+final class LaunchAtLogin {
+    static let shared = LaunchAtLogin()
+
+    private(set) var isEnabled = SMAppService.mainApp.status == .enabled
+
+    func refresh() {
+        isEnabled = SMAppService.mainApp.status == .enabled
+    }
+
+    /// The click, and the only path that writes.
+    func set(_ enabled: Bool) {
+        isEnabled = enabled   // the switch follows the click at once
+        let service = SMAppService.mainApp
+        do {
+            if enabled { try service.register() } else { try service.unregister() }
+        } catch {}
+        // A login item switched off in System Settings needs the user's approval there.
+        if enabled, service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        refresh()   // what macOS did, not what was asked
+    }
+}
+
 struct LaunchAtLoginToggle: View {
-    @State private var isEnabled = false
+    private let login = LaunchAtLogin.shared
 
     var body: some View {
-        // Brand book 7.2: 8pt from the label to the drawn switch. Scaled from its
-        // centre, the switch left 12pt of its 54pt layout box empty on the
-        // label's side and drew the gap at 19pt.
+        let isOn = login.isEnabled
+        // Brand book 7.2: 8pt from the label to the drawn switch, scaled from the
+        // label's side.
         HStack(spacing: 8) {
             Text("Open at Login")
                 .font(.caption)
-            Toggle("", isOn: Binding(get: { isEnabled }, set: { setLoginItem($0) }))
+            // A binding with an action, never onChange: the click is the only write.
+            Toggle("", isOn: Binding(get: { isOn }, set: { login.set($0) }))
                 .toggleStyle(.switch)
                 .tint(AppColors.brand)
                 .scaleEffect(0.55, anchor: .leading)
@@ -913,32 +940,11 @@ struct LaunchAtLoginToggle: View {
         // Brandbook 7.2: held to 16pt so the footer has the same gaps as the header.
         .frame(height: 16)
         .foregroundStyle(.primary)
-        // Read here, not in the @State initializer: at this app's macOS 13
-        // target that initializer runs on every redraw of the panel, about 2 ms
-        // a call, and its result is thrown away, so the switch also never saw a
-        // change made in System Settings. Showing the panel activates the app,
-        // so this re-reads on every open.
-        .onAppear { refresh() }
+        // Login Items can change in System Settings: read macOS again whenever it shows.
+        .onAppear { login.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            refresh()
+            login.refresh()
         }
-    }
-
-    private func refresh() {
-        isEnabled = SMAppService.mainApp.status == .enabled
-    }
-
-    /// Through the binding rather than onChange, so a refresh does not
-    /// register or unregister the login item again.
-    private func setLoginItem(_ on: Bool) {
-        do {
-            if on {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {}
-        refresh()
     }
 }
 
@@ -1227,8 +1233,13 @@ class StatusBarController: NSObject {
 
     private func showPopover() {
         guard let button = statusItem.button else { return }
+        // AppKit runs this on the main thread; the app builds in Swift 5 mode.
+        MainActor.assumeIsolated { LaunchAtLogin.shared.refresh() }
         panel.show(from: button)
-        NSApp.activate(ignoringOtherApps: true)
+        // Active and key, or AppKit draws the switches in their inactive grey and
+        // Escape goes to the app in front (brandbook 6.1).
+        NSApp.activate()
+        panel.makeKey()
     }
 
     private func closePopover() {

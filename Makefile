@@ -8,16 +8,15 @@ MACOS = $(CONTENTS)/MacOS
 RESOURCES = $(CONTENTS)/Resources
 ZIP = $(DIST)/Imperator-CRT-Overlay-$(VERSION).zip
 
-# Lowest macOS the app runs on. Kept at 13.0 so the app is not restricted to
-# macOS 27 machines.
-DEPLOYMENT_TARGET = 13.0
+# Lowest macOS the app runs on: 27.3, as for every Imperator app (brandbook,
+# Toolchain and SDK).
+DEPLOYMENT_TARGET = 27.3
 
 # AppKit picks the generation of every control it draws from the sdk field in
 # LC_BUILD_VERSION, not from the macOS it is running on. swiftc stamps that
-# field from -target, so a binary targeting 13.0 would draw macOS 13 era
-# controls forever. Passing -platform_version explicitly stamps the real SDK
-# while leaving the minimum where it is: minos 13.0, and the installed SDK
-# (sdk 27.3 on Xcode 27.3).
+# field from -target, so the stamp would stop following Xcode upgrades. Passing
+# -platform_version explicitly stamps the installed SDK separately from the
+# minimum: minos 27.3, and the installed SDK (sdk 27.3 on Xcode 27.3).
 SDK_VERSION = $(shell xcrun --sdk macosx --show-sdk-version)
 
 # check-version, release and the build numbers come from imperator.mk, the release
