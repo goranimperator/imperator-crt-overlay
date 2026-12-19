@@ -214,15 +214,13 @@ The panel is drawn by `Sources/MenuBarPanel.swift`, not by `NSPopover`.
 
 `NSPopover` draws its own frame, exposes no radius to set, and neither frame it draws is the
 one macOS uses in the menu bar: a binary stamped `sdk 27.0` gets a 26.25 pt squircle, one
-stamped `sdk 14.0` gets a 9.5 pt circular corner. The system's own menu bar panel is neither.
-Control Centre's Wi-Fi panel, captured with `screencapture -o -l` and fitted on its bottom
-corner, measures 17.50 pt.
+stamped `sdk 14.0` gets a 9.5 pt circular corner. The system's own menu bar panel is neither:
+on macOS 27.3, Control Centre's Sound panel, captured with `screencapture -o -l` and read on
+its alpha silhouette, has a continuous corner of 16.75 pt.
 
 So the app draws the surface itself: a borderless `NSPanel` whose content is an
-`NSVisualEffectView` with the `.popover` material, and a layer corner on that view. The
-constant reads 18.25 rather than 17.50 because `NSVisualEffectView` blends its edge and draws
-about 0.75 pt tighter than the radius it is given. At 17.5 it drew 16.75; at 18.25 it draws
-17.50.
+`NSVisualEffectView` with the `.popover` material, and a continuous layer corner of 16.75 pt
+on that view. Captured the same way, the app's panel matches the system's within 0.24 px.
 
 No arrow and no open or close animation, because macOS 27's own menu bar panels have neither.
 

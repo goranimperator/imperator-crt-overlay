@@ -229,6 +229,10 @@ struct PopoverContentView: View {
                 Image(nsImage: icon)
                     .renderingMode(.template)
                     .foregroundStyle(.white)
+                    // Brand book 9.1: the glyph is drawn 1pt inside its 16pt image on each side (measured on a capture);
+                    // pulled out so it sits 16pt from the panel edge and 8pt from the
+                    // name as drawn.
+                    .padding(.horizontal, -1)
             }
             Text("Imperator CRT Overlay")
                 .font(.headline)
@@ -894,13 +898,16 @@ struct LaunchAtLoginToggle: View {
     @State private var isEnabled = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        // Brand book 7.2: 8pt from the label to the drawn switch. Scaled from its
+        // centre, the switch left 12pt of its 54pt layout box empty on the
+        // label's side and drew the gap at 19pt.
+        HStack(spacing: 8) {
             Text("Open at Login")
                 .font(.caption)
             Toggle("", isOn: Binding(get: { isEnabled }, set: { setLoginItem($0) }))
                 .toggleStyle(.switch)
                 .tint(AppColors.brand)
-                .scaleEffect(0.55)
+                .scaleEffect(0.55, anchor: .leading)
                 .labelsHidden()
         }
         // Brandbook 7.2: held to 16pt so the footer has the same gaps as the header.
@@ -1178,7 +1185,7 @@ class StatusBarController: NSObject {
         }
 
         // A MenuBarPanel rather than an NSPopover. macOS 27 draws its own menu
-        // bar panels as plain rounded rectangles: a 17.50 pt corner, no arrow
+        // bar panels as plain rounded rectangles: a 16.75 pt continuous corner, no arrow
         // and no animation, measured off Control Centre's Wi-Fi panel. An
         // NSPopover draws none of that and exposes none of it for adjustment.
         panel = MenuBarPanel(
