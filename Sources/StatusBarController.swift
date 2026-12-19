@@ -355,7 +355,11 @@ struct PopoverContentView: View {
                         .buttonStyle(PressedButtonStyle())
                     }
 
+                    // Inset 8pt from the panel edge, so with the row's own 8pt padding
+                    // the grip lines up with every other band at 16pt (proposal,
+                    // 2026-12-19). The section's 16pt padding would leave it at 24.
                     PresetListView(onRename: { showEditPresetAlert($0) })
+                        .padding(.horizontal, -8)
                 }
                 .padding(.top, 8)
             }
@@ -733,17 +737,20 @@ struct PresetRow: View {
 
     var body: some View {
         HStack {
-            HStack(spacing: 6) {
+            // 8pt between grip, mark and name, the one gap a row uses.
+            HStack(spacing: 8) {
                 if isReorderable {
+                    // The band label's grey (PRESETS), .secondary (Goran, 2026-12-19).
                     DragGrip()
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .help("Drag to reorder")
                 } else {
                     Color.clear.frame(width: DragGrip.width, height: 1)
                 }
                 ActiveDot(isActive: isActive)
+                // Brandbook 3.2: names in a row are 13pt, one weight.
                 Text(preset.name)
-                    .font(.system(size: 10))
+                    .font(.system(size: 13))
                     .lineLimit(1)
             }
 
@@ -772,7 +779,7 @@ struct PresetRow: View {
                 if let onRename, let onDelete {
                     Button(action: onRename) {
                         Image(systemName: "pencil")
-                            .font(.system(size: 10))
+                            .font(.system(size: 12))
                     }
                     .buttonStyle(PressedButtonStyle())
                     .help("Rename")
@@ -781,7 +788,7 @@ struct PresetRow: View {
                         // The text colour, not red: system red at 0.7 barely
                         // showed on the panel (Goran, 2026-12-19).
                         Image(systemName: "trash")
-                            .font(.system(size: 10))
+                            .font(.system(size: 12))
                     }
                     .buttonStyle(PressedButtonStyle())
                     .help("Delete")
@@ -867,7 +874,7 @@ struct ActiveDot: View {
 
     var body: some View {
         Image(systemName: isActive ? "largecircle.fill.circle" : "circle")
-            .font(.system(size: 11))
+            .font(.system(size: 13))
             .foregroundStyle(isActive ? AppColors.brand : Color.secondary)
     }
 }
