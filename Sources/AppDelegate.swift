@@ -30,6 +30,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         installEditMenu()
         CRTSettings.shared.load()
         statusBarController = StatusBarController()
+
+        // `make readme-screenshot`: `--readme-screenshot on` or `off` shows the
+        // panel in that state without saving it, and prints its window number.
+        let arguments = CommandLine.arguments
+        if let flag = arguments.firstIndex(of: "--readme-screenshot"), arguments.count > flag + 1 {
+            statusBarController.openPanelForScreenshot(active: arguments[flag + 1] == "on")
+        }
         setupOverlays()
         UpdateChecker.shared.start()
 

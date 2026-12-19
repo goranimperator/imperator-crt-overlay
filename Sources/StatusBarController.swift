@@ -14,15 +14,6 @@ enum AppColors {
     /// the system's `.popover` material, so the tint is what goes over it and
     /// the opaque fill would hide the material the match depends on.
     static let popoverBackground = Color.black.opacity(0.15)
-    static let brandFaded = brand.opacity(0.25)
-    static let accent = Color(red: 0.43, green: 0.05, blue: 0.05)
-    static let error = Color(red: 0.9, green: 0.3, blue: 0.3)
-}
-
-extension View {
-    func expandTapTarget() -> some View {
-        contentShape(Rectangle())
-    }
 }
 
 // MARK: - Observable wrapper for CRTSettings
@@ -207,7 +198,6 @@ struct PopoverContentView: View {
                     Divider().padding(.horizontal, 16)
                     presetsSection
                 }
-                .padding(.vertical, 8)
                 Divider()
                 UpdatesSection()
             }
@@ -238,7 +228,7 @@ struct PopoverContentView: View {
             if let icon = PopoverContentView.headerIcon {
                 Image(nsImage: icon)
                     .renderingMode(.template)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
             }
             Text("Imperator CRT Overlay")
                 .font(.headline)
@@ -267,8 +257,11 @@ struct PopoverContentView: View {
                 .labelsHidden()
                 .onChange(of: vm.isActive) { _ in vm.syncToSettings() }
         }
+        // Brandbook 7.2: the scaled switch keeps a 24pt layout height; the row
+        // is held to 16pt so the band has the same 12pt gaps as every other.
+        .frame(height: 16)
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
     }
 
     // MARK: - Intensity
@@ -278,7 +271,7 @@ struct PopoverContentView: View {
             SettingsSlider(label: "Intensity", value: $vm.intensity) { vm.syncToSettings() }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 
     // MARK: - Screens
@@ -295,7 +288,7 @@ struct PopoverContentView: View {
                 ForEach(vm.screens, id: \.0) { displayID, name in
                     HStack {
                         Text(name)
-                            .font(.subheadline)
+                            .font(.system(size: 13))   // brandbook 3.2: labels in rows are 13pt
                         Spacer()
                         Toggle("", isOn: Binding(
                             get: { vm.enabledScreens.contains(displayID) },
@@ -306,11 +299,12 @@ struct PopoverContentView: View {
                         .scaleEffect(0.55, anchor: .trailing)
                         .labelsHidden()
                     }
+                    .frame(height: 16)
                 }
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 
     // MARK: - Sliders
@@ -329,7 +323,7 @@ struct PopoverContentView: View {
             SettingsSlider(label: "Size", value: $vm.sizeScale) { vm.syncToSettings() }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 
     // MARK: - Presets
@@ -350,7 +344,7 @@ struct PopoverContentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Spacer()
-                        HoverButton(action: { showSavePresetAlert() }) {
+                        Button(action: { showSavePresetAlert() }) {
                             HStack(spacing: 4) {
                                 Image(systemName: "plus")
                                     .font(.system(size: 10))
@@ -358,6 +352,7 @@ struct PopoverContentView: View {
                                     .font(.caption)
                             }
                         }
+                        .buttonStyle(PressedButtonStyle())
                     }
 
                     PresetListView(onRename: { showEditPresetAlert($0) })
@@ -366,7 +361,7 @@ struct PopoverContentView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 
     private func showEditPresetAlert(_ current: String) {
@@ -436,17 +431,19 @@ struct PopoverContentView: View {
         HStack {
             LaunchAtLoginToggle()
             Spacer()
-            HoverButton(action: aboutAction) {
+            Button(action: aboutAction) {
                 Text("About")
                     .font(.caption)
             }
-            HoverButton(action: quitAction) {
+            .buttonStyle(PressedButtonStyle())
+            Button(action: quitAction) {
                 Text("Quit")
                     .font(.caption)
             }
+            .buttonStyle(PressedButtonStyle())
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
     }
 }
 
@@ -658,7 +655,7 @@ struct SettingsSlider: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.subheadline)
+                .font(.system(size: 13))   // brandbook 3.2: labels in rows are 13pt
                 .frame(width: 72, alignment: .leading)
             CustomSlider(value: $value, onChange: onChange)
             Text(String(format: "%.0f%%", value * 100))
@@ -722,7 +719,9 @@ struct PresetRow: View {
     let isActive: Bool
     /// Set only on the user preset being edited, once its values have changed.
     var onUpdate: (() -> Void)? = nil
-    /// Set only on the user's own presets: the pencil and trash under the pointer.
+    /// Set only on the user's own presets: the pencil and trash, always shown on
+    /// those rows (Goran, 2026-12-19). No hover state: nothing on a row changes
+    /// under the pointer (brandbook 7.5).
     var onRename: (() -> Void)? = nil
     var onDelete: (() -> Void)? = nil
     /// Your own presets can be dragged, and show a grip for it; the built-in
@@ -730,7 +729,6 @@ struct PresetRow: View {
     var isReorderable = false
     let action: () -> Void
 
-    @State private var isHovered = false
     @State private var showConfirmDelete = false
 
     var body: some View {
@@ -745,60 +743,48 @@ struct PresetRow: View {
                 }
                 ActiveDot(isActive: isActive)
                 Text(preset.name)
-                    .font(.system(size: 10, weight: isActive ? .medium : .regular))
+                    .font(.system(size: 10))
                     .lineLimit(1)
             }
 
             Spacer()
 
-            // Pill, pencil and trash share one trailing group whose spacing
-            // collapses with the buttons, so at rest the last thing in the row
-            // sits on the margin and, once they have slid in, it is still the
-            // last thing, on the same margin. Spacing left at a constant would
-            // hold open the gap where the hidden buttons are. The same slide as
-            // imperator-eq.
-            let hasTools = onRename != nil && onDelete != nil
-            let showsTools = isHovered && hasTools
-            HStack(spacing: showsTools ? 8 : 0) {
+            // Pill, pencil and trash in one trailing group, 8pt apart, the last
+            // of them on the row's margin.
+            HStack(spacing: 8) {
                 if let onUpdate {
                     // Its own button inside the tappable row: a click on the pill
                     // updates the preset and does not also re-apply it.
                     Button(action: onUpdate) {
                         Text("Update")
-                            .font(.caption.weight(.semibold))
+                            // Brandbook 3.2: every red button label is 12pt semibold.
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
                             .background(Capsule().fill(AppColors.brand))
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressedButtonStyle())
                     .help("Save the current values into this preset")
                 }
 
                 if let onRename, let onDelete {
-                    HStack(spacing: showsTools ? 8 : 0) {
-                        HoverButton(action: onRename) {
-                            Image(systemName: "pencil")
-                                .font(.system(size: 10))
-                        }
-                        .frame(width: showsTools ? nil : 0)
-                        .opacity(showsTools ? 1 : 0)
-                        .clipped()
-                        .allowsHitTesting(showsTools)
-                        .accessibilityHidden(!showsTools)
-
-                        HoverButton(action: { showConfirmDelete = true }) {
-                            Image(systemName: "trash")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.red.opacity(0.7))
-                        }
-                        .frame(width: showsTools ? nil : 0)
-                        .opacity(showsTools ? 1 : 0)
-                        .clipped()
-                        .allowsHitTesting(showsTools)
-                        .accessibilityHidden(!showsTools)
+                    Button(action: onRename) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 10))
                     }
+                    .buttonStyle(PressedButtonStyle())
+                    .help("Rename")
+
+                    Button(action: { showConfirmDelete = true }) {
+                        // The text colour, not red: system red at 0.7 barely
+                        // showed on the panel (Goran, 2026-12-19).
+                        Image(systemName: "trash")
+                            .font(.system(size: 10))
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .help("Delete")
                     .alert("Delete preset?", isPresented: $showConfirmDelete) {
                         Button("Cancel", role: .cancel) {}
                         Button("Delete", role: .destructive, action: onDelete)
@@ -807,9 +793,8 @@ struct PresetRow: View {
                     }
                 }
             }
-            .animation(.easeInOut(duration: 0.15), value: showsTools)
         }
-        .listRow(isHovered: $isHovered, onTap: action)
+        .listRow(onTap: action)
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -888,24 +873,18 @@ struct ActiveDot: View {
 }
 
 extension View {
-    /// A row in a preset list: its padding, the brand wash under the pointer,
-    /// and a tap anywhere on it.
-    func listRow(isHovered: Binding<Bool>, onTap: @escaping () -> Void) -> some View {
+    /// A row in a preset list: its padding and a tap anywhere on it. No hover
+    /// state (brandbook 7.5): the row does not change under the pointer.
+    func listRow(onTap: @escaping () -> Void) -> some View {
         padding(.horizontal, 8)
             .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(isHovered.wrappedValue ? AppColors.brand.opacity(0.1) : Color.clear)
-            )
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
-            .onHover { isHovered.wrappedValue = $0 }
     }
 }
 
 struct LaunchAtLoginToggle: View {
     @State private var isEnabled = false
-    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -917,10 +896,9 @@ struct LaunchAtLoginToggle: View {
                 .scaleEffect(0.55)
                 .labelsHidden()
         }
+        // Brandbook 7.2: held to 16pt so the footer has the same gaps as the header.
+        .frame(height: 16)
         .foregroundStyle(.primary)
-        .opacity(isHovered ? 1.0 : 0.45)
-        .animation(.easeInOut(duration: 0.2), value: isHovered)
-        .onHover { isHovered = $0 }
         // Read here, not in the @State initializer: at this app's macOS 13
         // target that initializer runs on every redraw of the panel, about 2 ms
         // a call, and its result is thrown away, so the switch also never saw a
@@ -972,13 +950,13 @@ struct UpdatesSection: View {
             // the 4.5:1 WCAG AA asks for. The accordion opening carries the news.
             CollapsibleHeader(title: "UPDATES", isExpanded: $updatesExpanded)
                 .padding(.horizontal, 16)
-                .padding(.top, 12.5)
-                .padding(.bottom, updatesExpanded ? 0 : 12.5)
+                .padding(.top, 12)
+                .padding(.bottom, updatesExpanded ? 0 : 12)
 
             if updatesExpanded {
                 updateRows
                     .padding(.top, 12)
-                    .padding(.bottom, 13)
+                    .padding(.bottom, 12)
             }
         }
         .onAppear { expandOnce(for: checker.status) }
@@ -1007,6 +985,7 @@ struct UpdatesSection: View {
                         if on { checker.checkIfDue() }
                     }
             }
+            .frame(height: 16)
             HStack(spacing: 8) {
                 Text(statusText)
                     .font(.caption)
@@ -1016,15 +995,17 @@ struct UpdatesSection: View {
                     .lineLimit(1)
                 Spacer()
                 if let update = checker.available {
-                    HoverButton(action: { UpdateChecker.open(update.page) }) {
+                    Button(action: { UpdateChecker.open(update.page) }) {
                         Text("Download")
                             .font(.caption)
                     }
+                    .buttonStyle(PressedButtonStyle())
                 }
-                HoverButton(action: { Task { await checker.check() } }) {
+                Button(action: { Task { await checker.check() } }) {
                     Text("Check Now")
                         .font(.caption)
                 }
+                .buttonStyle(PressedButtonStyle())
                 .disabled(checker.status == .checking)
             }
         }
@@ -1045,31 +1026,33 @@ struct UpdatesSection: View {
     }
 }
 
-struct HoverButton<Label: View>: View {
-    let action: () -> Void
-    @ViewBuilder let label: () -> Label
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            label()
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .opacity(isHovered ? 1.0 : 0.45)
-        .animation(.easeInOut(duration: 0.2), value: isHovered)
-        .onHover { isHovered = $0 }
+/// Brandbook 7.1: a button has no hover state. Full opacity at all times; the
+/// only feedback is 0.7 while the mouse button is held down.
+struct PressedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .opacity(configuration.isPressed ? 0.7 : 1.0)
     }
 }
 
 // MARK: - About Panel
 
 struct AboutView: View {
-    @State private var isLinkHovered = false
+    /// Loaded by name, as in Imperator AirDrop: `NSApp.applicationIconImage` can
+    /// come back empty in an LSUIElement app, and an empty image takes no space.
+    private static var iconImage: NSImage? {
+        if let named = NSImage(named: "icon") { return named }
+        if let url = Bundle.main.url(forResource: "icon", withExtension: "icns"),
+           let fromFile = NSImage(contentsOf: url) {
+            return fromFile
+        }
+        return NSApp.applicationIconImage
+    }
 
     var body: some View {
         VStack(alignment: .center, spacing: 12) {
-            if let icon = NSApp.applicationIconImage {
+            if let icon = AboutView.iconImage {
                 Image(nsImage: icon)
                     .resizable()
                     .interpolation(.high)
@@ -1080,19 +1063,23 @@ struct AboutView: View {
             Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0") (Build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text("\u{00A9} 2024-2026 Goran Imperator")
+            // Brandbook 10.3: 1986 to the current year, never a hard-coded end year.
+            Text("\u{00A9} 1986-\(Calendar.current.component(.year, from: Date())) Goran Imperator")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
-            Text("goranimperator.com")
-                .font(.caption)
-                .foregroundStyle(AppColors.brand)
-                .underline(isLinkHovered)
-                .onHover { isLinkHovered = $0 }
-                .onTapGesture {
-                    if let url = URL(string: "https://www.goranimperator.com") {
-                        NSWorkspace.shared.open(url)
-                    }
+            // Brandbook 10.3: the version line's colour, never red, never underlined.
+            // A Button, so the link is reachable by keyboard as well as the mouse.
+            Button {
+                if let url = URL(string: "https://www.goranimperator.com") {
+                    NSWorkspace.shared.open(url)
                 }
+            } label: {
+                Text("www.goranimperator.com")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(PressedButtonStyle())
+            .help("Open www.goranimperator.com")
         }
         .padding(24)
         .frame(width: 300, height: 260)
@@ -1199,6 +1186,23 @@ class StatusBarController: NSObject {
             closePopover()
         } else {
             showPopover()
+        }
+    }
+
+    /// `make readme-screenshot`: shows the panel with Activate on or off without
+    /// saving anything (`CRTSettings.isEphemeral`), and prints its window number
+    /// so the Makefile can capture exactly that window with `screencapture -l`.
+    func openPanelForScreenshot(active: Bool) {
+        CRTSettings.isEphemeral = true
+        viewModel.isActive = active
+        viewModel.syncToSettings()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self else { return }
+            self.showPopover()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                print("panel-window \(self.panel.windowNumber)")
+                fflush(stdout)
+            }
         }
     }
 

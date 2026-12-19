@@ -16,13 +16,15 @@ DEPLOYMENT_TARGET = 13.0
 # LC_BUILD_VERSION, not from the macOS it is running on. swiftc stamps that
 # field from -target, so a binary targeting 13.0 would draw macOS 13 era
 # controls forever. Passing -platform_version explicitly stamps the real SDK
-# while leaving the minimum where it is: minos 13.0, sdk 27.0.
+# while leaving the minimum where it is: minos 13.0, and the installed SDK
+# (sdk 27.3 on Xcode 27.3).
 SDK_VERSION = $(shell xcrun --sdk macosx --show-sdk-version)
 
-BUILD_NUMBER = $(shell git rev-list --count HEAD)
-# The release target commits before it tags, but make expands its variables
-# first, so the tagged build needs that pending commit counted.
-RELEASE_BUILD_NUMBER = $(shell expr $$(git rev-list --count HEAD) + 1)
+# check-version, release and the build numbers come from imperator.mk, the release
+# part every Imperator app shares (copied from the brandbook). Info.plist sits at
+# the root here, and the release notes are a Markdown file.
+PLIST = Info.plist
+RELEASE_NOTES_FILE = release-notes.md
 
 SWIFT_FILES = Sources/main.swift \
               Sources/AppDelegate.swift \
@@ -33,7 +35,7 @@ SWIFT_FILES = Sources/main.swift \
               Sources/MenuBarPanel.swift \
               Sources/UpdateChecker.swift
 
-.PHONY: build run clean check-version dist release
+.PHONY: build run install clean dist readme-screenshot
 
 build: $(SWIFT_FILES) Info.plist icon.icns menubar-icon.png menubar-icon@2x.png
 	@mkdir -p "$(MACOS)" "$(RESOURCES)"
@@ -59,11 +61,32 @@ build: $(SWIFT_FILES) Info.plist icon.icns menubar-icon.png menubar-icon@2x.png
 run: build
 	@open "$(APP_BUNDLE)"
 
+install: build
+	@pkill -x $(EXE_NAME) 2>/dev/null || true
+	@sleep 0.5
+	rm -rf "/Applications/$(APP_NAME).app"
+	cp -R "$(APP_BUNDLE)" "/Applications/$(APP_NAME).app"
+	@echo "Installed: /Applications/$(APP_NAME).app"
+	open "/Applications/$(APP_NAME).app"
+
+# Replace the README screenshots with the real panel, captured from its own window
+# (material and corners included, not a render), once with Activate off and once
+# on. Nothing is saved: the app runs with CRTSettings.isEphemeral. The terminal
+# that runs it needs Screen Recording, because screencapture -l does the capture.
+readme-screenshot: build
+	@for state in off on; do \
+		"$(MACOS)/$(EXE_NAME)" --readme-screenshot $$state > $(BUILD_DIR)/readme-shot.log & \
+		pid=$$!; \
+		for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; grep -q panel-window $(BUILD_DIR)/readme-shot.log && break; done; \
+		win=$$(sed -n 's/^panel-window //p' $(BUILD_DIR)/readme-shot.log); \
+		if [ -z "$$win" ]; then kill $$pid; echo "no panel window reported"; exit 1; fi; \
+		screencapture -x -o -l $$win screenshots/panel-$$state.png; \
+		kill $$pid; wait $$pid 2>/dev/null; \
+		echo "Saved: screenshots/panel-$$state.png (window $$win)"; \
+	done
+
 clean:
 	rm -rf $(BUILD_DIR) $(DIST)
-
-check-version:
-	@test -n "$(VERSION)" || { echo "Usage: make $(MAKECMDGOALS) VERSION=x.y.z"; exit 1; }
 
 # Distributable zip. Touches nothing in git and nothing on the remote.
 dist: check-version
@@ -79,18 +102,4 @@ dist: check-version
 	ditto -c -k --sequesterRsrc --keepParent "$(APP_BUNDLE)" "$(ZIP)"
 	@echo "Wrote $(ZIP)"
 
-# Bump the version, commit, tag, push, publish the GitHub release with the zip.
-release: check-version
-	@git diff --quiet && git diff --cached --quiet || { echo "Working tree dirty -- commit first."; exit 1; }
-	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" Info.plist
-	/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(RELEASE_BUILD_NUMBER)" Info.plist
-	$(MAKE) dist VERSION=$(VERSION) BUILD_NUMBER=$(RELEASE_BUILD_NUMBER)
-	git add Info.plist
-	git commit -m "Release v$(VERSION)"
-	git tag -a v$(VERSION) -m "$(APP_NAME) $(VERSION)"
-	git push origin HEAD
-	git push origin v$(VERSION)
-	gh release create v$(VERSION) \
-		--title "$(APP_NAME) $(VERSION)" \
-		--notes-file release-notes.md \
-		"$(ZIP)#$(APP_NAME) $(VERSION) (macOS)"
+include imperator.mk

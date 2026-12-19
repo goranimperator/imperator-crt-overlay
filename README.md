@@ -114,8 +114,22 @@ make build
 make run
 ```
 ```bash
+make install
+```
+```bash
 make clean
 ```
+
+`make install` builds, quits the running copy, replaces `/Applications/Imperator CRT Overlay.app`
+and opens it.
+
+```bash
+make readme-screenshot
+```
+
+Replaces the two panel screenshots in `screenshots/` with the real panel, captured from its own
+window with Activate off and on. The app runs without saving anything, so your own settings stay
+as they are. The terminal that runs it needs Screen Recording permission.
 
 The build stamps the binary with the current SDK while keeping the deployment target at
 macOS 13:
@@ -154,8 +168,10 @@ make release VERSION=x.y.z
 ```
 
 Bumps `Info.plist`, commits, tags `vx.y.z`, pushes, and publishes the GitHub release with the
-zip attached. It refuses to run on a dirty working tree. Release notes come from
-`release-notes.md`.
+zip attached. A small fix can carry a fourth component (`v1.0.0.1`). It refuses to run on a dirty
+working tree. Release notes come from `release-notes.md`. The `check-version` and `release`
+targets live in `imperator.mk`, the release part every Imperator app shares; the Makefile keeps
+the build, `install`, `dist` and the screenshots.
 
 ## Layout
 

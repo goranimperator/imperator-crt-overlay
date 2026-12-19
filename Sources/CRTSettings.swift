@@ -88,6 +88,11 @@ struct PresetData: Codable {
 class CRTSettings {
     static let shared = CRTSettings()
 
+    /// Set only by `--readme-screenshot`: changes still reach the overlay, but
+    /// nothing is written to UserDefaults, so a screenshot run cannot change the
+    /// user's saved settings.
+    static var isEphemeral = false
+
     private var isBatchUpdate = false
 
     var isActive: Bool = true {
@@ -182,10 +187,6 @@ class CRTSettings {
     // MARK: - User presets
 
     var userPresets: [PresetData] = []
-
-    var allPresets: [PresetData] {
-        Self.builtInPresets + userPresets
-    }
 
     func isBuiltIn(_ name: String) -> Bool {
         Self.builtInPresets.contains { $0.name == name }
@@ -436,6 +437,7 @@ class CRTSettings {
     }
 
     private func save() {
+        guard !Self.isEphemeral else { return }
         let d = UserDefaults.standard
         d.set(2, forKey: "crt.version")
         d.set(isActive, forKey: "crt.isActive")
@@ -462,6 +464,7 @@ class CRTSettings {
     }
 
     private func saveUserPresets() {
+        guard !Self.isEphemeral else { return }
         if let data = try? JSONEncoder().encode(userPresets) {
             UserDefaults.standard.set(data, forKey: "crt.userPresets")
         }
