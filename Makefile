@@ -32,11 +32,12 @@ SWIFT_FILES = Sources/main.swift \
               Sources/CRTSettings.swift \
               Sources/StatusBarController.swift \
               Sources/MenuBarPanel.swift \
-              Sources/UpdateChecker.swift
+              Sources/UpdateChecker.swift \
+              Sources/StatusItemIcon.swift
 
 .PHONY: build run install clean dist readme-screenshot
 
-build: $(SWIFT_FILES) Info.plist icon.icns menubar-icon.png menubar-icon@2x.png
+build: $(SWIFT_FILES) Info.plist icon.icns
 	@mkdir -p "$(MACOS)" "$(RESOURCES)"
 	swiftc $(SWIFT_FILES) \
 		-o "$(MACOS)/$(EXE_NAME)" \
@@ -50,8 +51,6 @@ build: $(SWIFT_FILES) Info.plist icon.icns menubar-icon.png menubar-icon@2x.png
 		-O
 	cp Info.plist "$(CONTENTS)/Info.plist"
 	cp icon.icns "$(RESOURCES)/icon.icns"
-	cp menubar-icon.png "$(RESOURCES)/menubar-icon.png"
-	cp "menubar-icon@2x.png" "$(RESOURCES)/menubar-icon@2x.png"
 	@xcrun actool Assets.xcassets --compile "$(RESOURCES)" --platform macosx --minimum-deployment-target $(DEPLOYMENT_TARGET) --output-partial-info-plist /dev/null 2>/dev/null || true
 	@codesign --force --deep --sign - "$(APP_BUNDLE)"
 	@echo "Build complete: $(APP_BUNDLE)"

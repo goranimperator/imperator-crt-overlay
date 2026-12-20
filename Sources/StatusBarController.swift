@@ -214,13 +214,7 @@ struct PopoverContentView: View {
 
     /// Drawn once. The header is rebuilt on every settings change and the glyph
     /// never varies.
-    private static let headerIcon: NSImage? = {
-        guard let path = Bundle.main.pathForImageResource("menubar-icon"),
-              let image = NSImage(byReferencingFile: path) else { return nil }
-        image.isTemplate = true
-        image.size = NSSize(width: 16, height: 16)
-        return image
-    }()
+    private static let headerIcon: NSImage? = StatusItemIcon.make()
 
     private var headerView: some View {
         HStack(spacing: 8) {
@@ -1068,19 +1062,8 @@ class StatusBarController: NSObject {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = statusItem.button else { return }
 
-        if let iconPath = Bundle.main.pathForImageResource("menubar-icon"),
-           let img = NSImage(byReferencingFile: iconPath) {
-            img.isTemplate = true
-            // A 13pt glyph, drawn on whole pixels at 1x and 2x so its 1pt lines
-            // stay sharp. Imperator AirDrop's glyph is 13.1pt tall. The canvas
-            // is 16pt with the spare points below the glyph: an even height
-            // centres without a half-pixel round down, and the glyph then spans
-            // the same rows as AirDrop's in a 30pt menu bar.
-            img.size = NSSize(width: 16, height: 16)
-            button.image = img
-        } else {
-            button.image = NSImage(systemSymbolName: "tv", accessibilityDescription: "Imperator CRT Overlay")
-        }
+        // Drawn in code: a 13pt glyph on whole pixels in a 16pt canvas (StatusItemIcon).
+        button.image = StatusItemIcon.make()
         button.action = #selector(togglePopover)
         button.target = self
     }

@@ -183,6 +183,7 @@ Eight Swift files, no external dependencies.
 | `Sources/CRTMetalView.swift` | `MTKView` subclass that renders the effect. The Metal shader is an inline string, and its `Uniforms` struct must stay field-for-field in sync with the Swift one |
 | `Sources/CRTSettings.swift` | `CRTSettings.shared`, persistence to `UserDefaults`, presets, change notifications |
 | `Sources/StatusBarController.swift` | The whole UI: status item, panel contents, SwiftUI views, About panel |
+| `Sources/StatusItemIcon.swift` | The menu bar glyph, a screen and its stand drawn in code on whole pixels; the panel header shows it too |
 | `Sources/UpdateChecker.swift` | The daily GitHub release check, the one-per-version notification and the numeric version comparison |
 | `Sources/MenuBarPanel.swift` | The menu bar panel itself. A borderless `NSPanel` over `NSVisualEffectView`, so the corner radius is the app's to set. Owns click-outside, Escape and deactivation dismissal |
 
