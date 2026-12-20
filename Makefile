@@ -37,7 +37,10 @@ SWIFT_FILES = Sources/main.swift \
 
 .PHONY: build run install clean dist readme-screenshot
 
+# Starts from an empty bundle, so a file the repo no longer has cannot ship: 1.0.6.4 first
+# went out with the two removed menu bar PNGs still in build/.
 build: $(SWIFT_FILES) Info.plist icon.icns
+	@rm -rf "$(APP_BUNDLE)"
 	@mkdir -p "$(MACOS)" "$(RESOURCES)"
 	swiftc $(SWIFT_FILES) \
 		-o "$(MACOS)/$(EXE_NAME)" \
