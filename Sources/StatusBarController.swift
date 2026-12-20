@@ -260,7 +260,7 @@ struct PopoverContentView: View {
                 // padding.
                 .scaleEffect(0.55, anchor: .trailing)
                 .labelsHidden()
-                .onChange(of: vm.isActive) { _ in vm.syncToSettings() }
+                .onChange(of: vm.isActive) { vm.syncToSettings() }
         }
         // Brandbook 7.2: the scaled switch keeps a 24pt layout height; the row
         // is held to 16pt so the band has the same 12pt gaps as every other.
@@ -458,199 +458,106 @@ struct PopoverContentView: View {
 
 // MARK: - Preset list with drag to reorder
 
-/// Preset rows you can reorder by dragging, as in imperator-eq: the row you
-/// grab lifts and follows the pointer while the others slide out of its way.
-/// Only your own presets move, among your own slots; the built-in looks stay
-/// where they are below them.
+/// Preset rows you can reorder by dragging, with Apple's own drag to reorder
+/// (brand book 7.18): `.reorderable()` on your own presets and
+/// `.reorderContainer(for:)` on the stack around them. The row you grab lifts
+/// while the others slide out of its way, and SwiftUI hands over the move once,
+/// on the drop. Only your own presets move, among themselves; the built-in looks
+/// below them are not reorderable and stay where they are.
 ///
-/// Positioned rows rather than a List or a drop target, and no ScrollView: the
-/// panel sizes to its content's minimum height, so the list states its own.
+/// A stack, not a List, and no ScrollView: the panel sizes to its content's
+/// minimum height, so the list states its own.
 struct PresetListView: View {
     @EnvironmentObject var vm: CRTSettingsViewModel
     let onRename: (String) -> Void
 
-    /// Display order as preset names. Follows the settings, except while a row
-    /// is lifted, when it is the live order the other rows slide into.
-    @State private var order: [String] = []
-    @State private var lifted: LiftedRow?
-    /// Height of one row, measured off a rendered one.
-    @State private var rowHeight: CGFloat = 25
+    private static let rowSpacing: CGFloat = 4
+    /// Brand book 7.18, the house settle, for the VoiceOver moves.
+    private static let settle = Animation.spring(response: 0.32, dampingFraction: 0.8)
 
-    private struct LiftedRow {
-        let name: String
-        /// Pointer position in the list's coordinate space.
-        var pointerY: CGFloat
-        /// Pointer minus row centre when lifted, so the row stays where it was
-        /// grabbed instead of jumping to centre on the pointer.
-        let grab: CGFloat
-        let startOrder: [String]
-    }
-
-    private struct RowHeightKey: PreferenceKey {
-        static var defaultValue: CGFloat = 0
-        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-            value = max(value, nextValue())
+    var body: some View {
+        VStack(spacing: Self.rowSpacing) {
+            ForEach(movable) { preset in
+                userRow(preset)
+            }
+            .reorderable()
+            ForEach(fixed) { preset in
+                PresetRow(preset: preset, isActive: vm.currentPresetName == preset.name) {
+                    vm.applyPreset(preset)
+                }
+            }
+        }
+        .reorderContainer(for: PresetData.self, isEnabled: movable.count > 1) { difference in
+            var next = movable
+            difference.apply(to: &next)
+            guard next.map(\.id) != movable.map(\.id) else { return }
+            vm.reorderPresets(to: next.map(\.name))
         }
     }
 
-    private static let space = "presetList"
-    private static let rowSpacing: CGFloat = 4
-    /// The same settle imperator-eq, imperator-menu-bar-folders and
-    /// imperator-dock-folder use, so they all reorder alike.
-    private static let settle = Animation.spring(response: 0.32, dampingFraction: 0.8)
-
-    private var pitch: CGFloat { rowHeight + Self.rowSpacing }
-
-    private var storeOrder: [String] {
-        vm.userPresets.map(\.name) + CRTSettings.builtInPresets.map(\.name)
+    /// Every preset once, yours first: a name used twice shows the first.
+    private var presets: [PresetData] {
+        var seen = Set<String>()
+        return (vm.userPresets + CRTSettings.builtInPresets).filter { seen.insert($0.name).inserted }
     }
 
-    private var rowCount: Int { vm.userPresets.count + CRTSettings.builtInPresets.count }
-
-    private var listHeight: CGFloat {
-        max(CGFloat(rowCount) * pitch - Self.rowSpacing, 0)
-    }
+    private var movable: [PresetData] { presets.filter { !isBuiltIn($0.name) } }
+    private var fixed: [PresetData] { presets.filter { isBuiltIn($0.name) } }
 
     private func isBuiltIn(_ name: String) -> Bool { CRTSettings.shared.isBuiltIn(name) }
 
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                ForEach(orderedPresets, id: \.name) { preset in
-                    row(preset)
-                        .frame(width: geo.size.width)
-                        .background(GeometryReader { g in
-                            Color.clear.preference(key: RowHeightKey.self, value: g.size.height)
-                        })
-                        .scaleEffect(lifted?.name == preset.name ? 1.03 : 1)
-                        .shadow(
-                            color: .black.opacity(lifted?.name == preset.name ? 0.45 : 0),
-                            radius: lifted?.name == preset.name ? 12 : 0,
-                            y: lifted?.name == preset.name ? 6 : 0
-                        )
-                        .position(x: geo.size.width / 2, y: centerY(of: preset.name))
-                        .zIndex(lifted?.name == preset.name ? 1 : 0)
-                        .animation(Self.settle, value: lifted?.name == preset.name)
-                }
-            }
-            .frame(width: geo.size.width, height: listHeight, alignment: .topLeading)
-            .coordinateSpace(name: Self.space)
-            .onPreferenceChange(RowHeightKey.self) { height in
-                if height > 0 && abs(height - rowHeight) > 0.5 { rowHeight = height }
-            }
+    private func userRow(_ preset: PresetData) -> some View {
+        PresetRow(
+            preset: preset,
+            isActive: vm.currentPresetName == preset.name,
+            onUpdate: preset.name == vm.basePresetName && vm.basePresetModified
+                ? { vm.updateBasePreset() } : nil,
+            onRename: { onRename(preset.name) },
+            onDelete: { vm.deletePreset(name: preset.name) },
+            isReorderable: true
+        ) {
+            vm.applyPreset(preset)
         }
-        .frame(height: listHeight)
-        .onAppear { order = storeOrder }
-        .onChange(of: storeOrder) { names in
-            // Saving, deleting, renaming and a committed reorder all land here.
-            guard lifted == nil, names != order else { return }
-            withAnimation(Self.settle) { order = names }
-        }
-    }
-
-    private var orderedPresets: [PresetData] {
-        let all = vm.userPresets + CRTSettings.builtInPresets
-        let byName = Dictionary(all.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        var seen = Set<String>()
-        var result: [PresetData] = []
-        for name in order {
-            if let preset = byName[name], seen.insert(name).inserted { result.append(preset) }
-        }
-        for preset in all where seen.insert(preset.name).inserted { result.append(preset) }
-        return result
-    }
-
-    @ViewBuilder
-    private func row(_ preset: PresetData) -> some View {
-        if isBuiltIn(preset.name) {
-            PresetRow(preset: preset, isActive: vm.currentPresetName == preset.name) {
-                vm.applyPreset(preset)
-            }
-        } else {
-            PresetRow(
-                preset: preset,
-                isActive: vm.currentPresetName == preset.name,
-                onUpdate: preset.name == vm.basePresetName && vm.basePresetModified
-                    ? { vm.updateBasePreset() } : nil,
-                onRename: { onRename(preset.name) },
-                onDelete: { vm.deletePreset(name: preset.name) },
-                isReorderable: true
-            ) {
-                vm.applyPreset(preset)
-            }
-            // minimumDistance 3, so a click that does not move still reaches the
-            // row's own tap and its buttons.
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
-                    .onChanged { value in drag(preset.name, value) }
-                    .onEnded { _ in drop() }
-            )
-            .accessibilityAction(named: "Move Up") { move(preset.name, by: -1) }
-            .accessibilityAction(named: "Move Down") { move(preset.name, by: 1) }
-        }
-    }
-
-    private func centerY(of name: String) -> CGFloat {
-        if let lifted, lifted.name == name {
-            // Follows the pointer, but stays among your own presets: it never
-            // rides over the built-in rows, which it cannot be dropped on.
-            let centre = lifted.pointerY - lifted.grab
-            guard let range = movableRange else { return centre }
-            return min(max(centre, CGFloat(range.lowerBound) * pitch + rowHeight / 2),
-                       CGFloat(range.upperBound) * pitch + rowHeight / 2)
-        }
-        let index = order.firstIndex(of: name) ?? order.count
-        return CGFloat(index) * pitch + rowHeight / 2
-    }
-
-    /// The slots your own presets may take: the built-in ones stay where they are.
-    private var movableRange: ClosedRange<Int>? {
-        let slots = order.indices.filter { !isBuiltIn(order[$0]) }
-        guard let first = slots.first, let last = slots.last else { return nil }
-        return first...last
-    }
-
-    private func drag(_ name: String, _ value: DragGesture.Value) {
-        if lifted == nil {
-            lifted = LiftedRow(
-                name: name,
-                pointerY: value.startLocation.y,
-                grab: value.startLocation.y - centerY(of: name),
-                startOrder: order
-            )
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        }
-        guard var current = lifted, current.name == name, let range = movableRange else { return }
-        current.pointerY = value.location.y
-        lifted = current
-
-        let rowCenter = current.pointerY - current.grab
-        let target = min(max(Int((rowCenter / pitch).rounded(.down)), range.lowerBound), range.upperBound)
-        if let from = order.firstIndex(of: name), from != target {
-            withAnimation(Self.settle) {
-                order.remove(at: from)
-                order.insert(name, at: target)
-            }
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-        }
-    }
-
-    private func drop() {
-        guard let current = lifted else { return }
-        withAnimation(Self.settle) { lifted = nil }
-        if order != current.startOrder { vm.reorderPresets(to: order) }
+        .accessibilityAction(named: "Move Up") { move(preset.name, by: -1) }
+        .accessibilityAction(named: "Move Down") { move(preset.name, by: 1) }
     }
 
     /// The keyboard and VoiceOver path: a row only a pointer can move is half a control.
     private func move(_ name: String, by step: Int) {
-        guard let from = order.firstIndex(of: name), let range = movableRange else { return }
-        let to = min(max(from + step, range.lowerBound), range.upperBound)
+        var names = movable.map(\.name)
+        guard let from = names.firstIndex(of: name) else { return }
+        let to = min(max(from + step, 0), names.count - 1)
         guard to != from else { return }
-        withAnimation(Self.settle) {
-            order.remove(at: from)
-            order.insert(name, at: to)
+        names.remove(at: from)
+        names.insert(name, at: to)
+        withAnimation(Self.settle) { vm.reorderPresets(to: names) }
+    }
+}
+
+/// The move SwiftUI hands over when a dragged row is dropped, applied to the list.
+/// Apple's own example for a single list (SwiftUI, reorderable containers): the
+/// moved items come out in their order and go back in before `destination`, or at
+/// the end.
+extension ReorderDifference where CollectionID == ReorderableSingleCollectionIdentifier {
+    func apply<C>(to collection: inout C)
+        where C: RangeReplaceableCollection, C.Element: Identifiable, C.Element.ID == ItemID
+    {
+        let moving = Set(sources)
+        guard !moving.isEmpty else { return }
+        var moved: [C.Element] = []
+        moved.reserveCapacity(moving.count)
+        collection.removeAll { element in
+            guard moving.contains(element.id) else { return false }
+            moved.append(element)
+            return true
         }
-        vm.reorderPresets(to: order)
+        switch destination.position {
+        case .before(let id):
+            let index = collection.firstIndex { $0.id == id } ?? collection.endIndex
+            collection.insert(contentsOf: moved, at: index)
+        case .end:
+            collection.append(contentsOf: moved)
+        }
     }
 }
 
@@ -980,7 +887,7 @@ struct UpdatesSection: View {
             }
         }
         .onAppear { expandOnce(for: checker.status) }
-        .onChange(of: checker.status) { status in expandOnce(for: status) }
+        .onChange(of: checker.status) { _, status in expandOnce(for: status) }
     }
 
     private func expandOnce(for status: UpdateChecker.Status) {
@@ -1001,7 +908,7 @@ struct UpdatesSection: View {
                     .tint(AppColors.brand)
                     .scaleEffect(0.55, anchor: .trailing)
                     .labelsHidden()
-                    .onChange(of: checkForUpdates) { on in
+                    .onChange(of: checkForUpdates) { _, on in
                         if on { checker.checkIfDue() }
                     }
             }

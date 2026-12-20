@@ -47,7 +47,6 @@ build: $(SWIFT_FILES) Info.plist icon.icns menubar-icon.png menubar-icon@2x.png
 		-framework Metal \
 		-framework MetalKit \
 		-framework QuartzCore \
-		-suppress-warnings \
 		-O
 	cp Info.plist "$(CONTENTS)/Info.plist"
 	cp icon.icns "$(RESOURCES)/icon.icns"

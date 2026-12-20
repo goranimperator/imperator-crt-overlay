@@ -6,7 +6,11 @@ extension Notification.Name {
     static let crtPresetsChanged = Notification.Name("CRTPresetsChanged")
 }
 
-struct PresetData: Codable {
+struct PresetData: Codable, Identifiable {
+    /// A preset is known by its name: saving under a name replaces the preset that
+    /// had it, and a rename to a name in use is refused, so no two share one.
+    var id: String { name }
+
     /// Every effect value, in one list so a comparison cannot pair the wrong
     /// fields or miss a new one.
     private var effectValues: [Float] {
