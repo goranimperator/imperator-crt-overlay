@@ -19,6 +19,14 @@ DEPLOYMENT_TARGET = 27.3
 # minimum: minos 27.3, and the installed SDK (sdk 27.3 on Xcode 27.3).
 SDK_VERSION = $(shell xcrun --sdk macosx --show-sdk-version)
 
+# Swift 6 language mode with the brandbook's house settings (Toolchain and SDK): main actor
+# by default, plus the upcoming features Xcode 27 turns on for a new app. The SwiftPM apps
+# pass the same set as swiftSettings.
+SWIFT_SETTINGS = -swift-version 6 -default-isolation MainActor \
+                 -enable-upcoming-feature NonisolatedNonsendingByDefault \
+                 -enable-upcoming-feature InferIsolatedConformances \
+                 -enable-upcoming-feature MemberImportVisibility
+
 # check-version, release and the build numbers come from imperator.mk, the release
 # part every Imperator app shares (copied from the brandbook). Info.plist sits at
 # the root here, and the release notes are a Markdown file.
@@ -33,7 +41,8 @@ SWIFT_FILES = Sources/main.swift \
               Sources/StatusBarController.swift \
               Sources/MenuBarPanel.swift \
               Sources/UpdateChecker.swift \
-              Sources/StatusItemIcon.swift
+              Sources/StatusItemIcon.swift \
+              Sources/DropLanding.swift
 
 .PHONY: build run install clean dist readme-screenshot
 
@@ -43,6 +52,7 @@ build: $(SWIFT_FILES) Info.plist icon.icns
 	@rm -rf "$(APP_BUNDLE)"
 	@mkdir -p "$(MACOS)" "$(RESOURCES)"
 	swiftc $(SWIFT_FILES) \
+		$(SWIFT_SETTINGS) \
 		-o "$(MACOS)/$(EXE_NAME)" \
 		-target arm64-apple-macos$(DEPLOYMENT_TARGET) \
 		-Xlinker -platform_version -Xlinker macos \

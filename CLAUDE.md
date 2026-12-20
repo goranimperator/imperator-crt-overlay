@@ -37,7 +37,7 @@ To install: `cp -R "build/Imperator CRT Overlay.app" /Applications/`
 
 ## Architecture
 
-Eight source files, no external dependencies:
+Ten source files, no external dependencies:
 
 - **main.swift**: app entry point. Creates NSApplication and AppDelegate by hand (no @main/@NSApplicationMain).
 - **AppDelegate.swift**: sets up the Metal device, creates one overlay window per screen, forces dark mode, sets the accent override and installs the Edit menu (key equivalents only, the app shows no menu bar). Decides per overlay whether it is shown and whether its view keeps drawing. Listens for screen and Space changes to keep overlays on top.
@@ -48,7 +48,9 @@ Eight source files, no external dependencies:
 - **StatusItemIcon.swift**: the menu bar glyph, drawn in code: a 13pt screen and stand with 1pt strokes on half
   points, so they land on whole pixels at 1x and 2x, in a 16pt canvas. The panel header shows the same image.
   It replaced Lucide's `tv-minimal` PNGs and draws the same pixels at 2x.
-- **UpdateChecker.swift**: the daily update check (see Key Constraints). `UpdateChecker.shared`, an `ObservableObject` (the Observation framework needs macOS 14, the target is 13). Started from `applicationDidFinishLaunching`; `UpdatesSection` in StatusBarController shows it behind an UPDATES accordion (brandbook 7.4): collapsed, last band of the body above the footer, no animation, opens itself once per launch the first time an update is available. The title stays `.secondary` even while one waits (a deliberate departure from brandbook 7.4, which allows brand red: red text is about 1.7:1 on this panel).
+- **DropLanding.swift**: a dropped preset glides into its place (brandbook 7.18). It wraps
+  `performDragOperation(_:)` of SwiftUI's private drop view at runtime: private API, never dead code.
+- **UpdateChecker.swift**: the daily update check (see Key Constraints). `UpdateChecker.shared`, an `ObservableObject` that the Updates rows observe with `@ObservedObject`. Started from `applicationDidFinishLaunching`; `UpdatesSection` in StatusBarController shows it behind an UPDATES accordion (brandbook 7.4): collapsed, last band of the body above the footer, no animation, opens itself once per launch the first time an update is available. The title stays `.secondary` even while one waits, as brandbook 7.4 requires (red text is about 1.7:1 on this panel).
 - **MenuBarPanel.swift**: the menu bar panel itself, shared with the other Imperator menu bar apps. A borderless `NSPanel` over an `NSVisualEffectView`, so the corner radius is the app's to set. Owns click-outside, Escape and deactivation dismissal.
 
 ### Data flow
@@ -85,6 +87,7 @@ This app follows the Imperator Apps BrandBook (`github.com:goranimperator/impera
 ## Key Constraints
 
 - **No Xcode**: Build uses `swiftc` directly. Asset catalogs require `actool` (full Xcode); the Makefile has a fallback `|| true`.
+- **Swift 6**: `SWIFT_SETTINGS` in the Makefile passes the brandbook's house set: `-swift-version 6 -default-isolation MainActor` and the upcoming features `NonisolatedNonsendingByDefault`, `InferIsolatedConformances` and `MemberImportVisibility`. Everything is main actor by default, and Swift 6 checks that at runtime: a closure AppKit may call off the main thread must be `nonisolated`, or it traps there. `StatusItemIcon` is that case (NSImage calls its drawing handler on whatever thread draws the image). `CRTMetalView` draws on main: MetalKit marks both delegate methods `NS_SWIFT_UI_ACTOR`. With `MemberImportVisibility` each file imports the modules whose members it uses, such as `Combine` for `@Published`.
 - **Shader changes**: The Metal shader is an inline string in CRTMetalView.swift. The `Uniforms` struct in Swift and the shader `struct Uniforms` must stay in sync: field order matters for Metal buffer layout. Bind it with `MemoryLayout<Uniforms>.stride`, not `size`.
 - **Ad-hoc codesigning** is mandatory (`codesign --sign - --force --deep`) or Gatekeeper blocks the app.
 - **Build stamp** must read `minos 27.3 / sdk 27.x (whatever SDK is installed, the gates check the 27 generation)`. Two separate flags produce it, and both
@@ -98,9 +101,10 @@ This app follows the Imperator Apps BrandBook (`github.com:goranimperator/impera
 - **The menu bar panel is the app's own**, `Sources/MenuBarPanel.swift`, not an `NSPopover`.
   Do not go back to `NSPopover`: it exposes no radius, and neither frame it draws is the one
   macOS uses in the menu bar. The measurements and the reason for the 16.75 continuous corner are
-  written in `MenuBarPanel.swift`; read them there rather than restating them. No arrow and
-  no animation, on purpose. `MenuBarPanel` owns click-outside and Escape dismissal, so the
-  app must not add monitors of its own.
+  in the README's "The menu bar panel" section and in brandbook 6.1; read them there rather than
+  restating them. No arrow and no animation, on purpose (`animationBehavior = .none`).
+  `MenuBarPanel` owns click-outside, Escape and deactivation dismissal, so the app must not add
+  monitors of its own.
 - **Panel content must be rigid.** The panel grows and shrinks with its content's minimum
   height. A `ScrollView` has a minimum height of zero, so a ScrollView in an accordion opens
   with no height at all: the presets list and its Save button vanished that way. Accordions

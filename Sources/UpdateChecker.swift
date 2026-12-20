@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import UserNotifications
 
 /// Tells the user when a newer release is out.
@@ -15,8 +16,7 @@ import UserNotifications
 /// to report, not at first launch. The Updates section of the panel turns the
 /// check off.
 ///
-/// ObservableObject rather than @Observable: the Observation framework needs
-/// macOS 14 and this app targets 13.
+/// An ObservableObject, which the panel's Updates rows observe with @ObservedObject.
 @MainActor
 final class UpdateChecker: NSObject, ObservableObject {
     static let shared = UpdateChecker()

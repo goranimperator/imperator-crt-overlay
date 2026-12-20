@@ -2,7 +2,7 @@
 // MenuBarPanel lays down the system's `.popover` material and the content tints
 // it, so an opaque fill here would hide the material.
 import { execSync } from "node:child_process";
-import { mkdtempSync, copyFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, copyFileSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,13 +20,20 @@ const sources = readdirSync("Sources")
   .filter((f) => f.endsWith(".swift") && f !== "main.swift")
   .map((f) => join("Sources", f));
 
+// The Swift settings the Makefile builds the app with, so the probe compiles the
+// sources in the same language mode and isolation as the app that ships.
+const makefile = readFileSync("Makefile", "utf8");
+const settingsMatch = makefile.match(/^SWIFT_SETTINGS = ((?:.*\\\n)*.*)$/m);
+if (!settingsMatch) { console.log("FAIL: no SWIFT_SETTINGS line in the Makefile"); process.exit(1); }
+const swiftSettings = settingsMatch[1].replace(/\\\n/g, " ").replace(/\s+/g, " ").trim();
+
 // Stamp the probe exactly as the Makefile stamps the app. AppKit draws the
 // generation of controls named by the sdk field, so a probe built without this
 // would render an older generation than the one that ships.
 const sdk = execSync("xcrun --sdk macosx --show-sdk-version", { encoding: "utf8" }).trim();
 execSync(
   `swiftc ${sources.map((s) => JSON.stringify(s)).join(" ")} ${JSON.stringify(probe)} ` +
-    `-target arm64-apple-macos27.3 ` +
+    `${swiftSettings} -target arm64-apple-macos27.3 ` +
     `-Xlinker -platform_version -Xlinker macos -Xlinker 27.3 -Xlinker ${sdk} ` +
     `-framework AppKit -framework Metal -framework MetalKit ` +
     `-framework QuartzCore -suppress-warnings -o ${JSON.stringify(bin)}`,

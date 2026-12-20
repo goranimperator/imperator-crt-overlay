@@ -84,7 +84,7 @@ Click the menu bar icon to open the panel.
 | Static | Horizontal jump and tearing |
 | Size | Scale of the pattern: the pitch of the scanlines, the RGB grid, the VHS bands and the static blocks |
 | Screens | One switch per display. A display the app has not seen before starts on |
-| Presets | Your own presets and the Save button on top, the built-in looks below them. A preset holds every slider, Intensity included. Saving under an existing name overwrites that preset. Change a slider while one of your own presets is selected and an Update button appears on its row, which saves the changes into it. A pencil on each of your own presets renames it, and a trash deletes it after asking. Drag your own presets up and down to reorder them: the row lifts and the others slide out of its way. The built-in looks stay where they are |
+| Presets | Your own presets and the Save button on top, the built-in looks below them. A preset holds every slider, Intensity included. Saving under an existing name overwrites that preset. Change a slider while one of your own presets is selected and an Update button appears on its row, which saves the changes into it. A pencil on each of your own presets renames it, and a trash deletes it after asking. Drag your own presets up and down to reorder them: the row lifts, the others slide out of its way, and when you let go it glides into its new place. The built-in looks stay where they are |
 
 Settings are written to `UserDefaults` under `crt.*` keys and survive a restart, the Activate switch included: the overlay comes back on or off the way you left it.
 
@@ -104,7 +104,8 @@ Opening the app again from Finder or Spotlight opens the panel, which is the way
 
 ## Build
 
-No Xcode project. The app is compiled with `swiftc` from a Makefile.
+No Xcode project. The app is compiled with `swiftc` from a Makefile, in Swift 6 language mode
+with main actor isolation by default.
 
 ```bash
 make build
@@ -173,7 +174,7 @@ the build, `install`, `dist` and the screenshots.
 
 ## Layout
 
-Eight Swift files, no external dependencies.
+Ten Swift files, no external dependencies.
 
 | File | What is in it |
 | --- | --- |
@@ -184,6 +185,7 @@ Eight Swift files, no external dependencies.
 | `Sources/CRTSettings.swift` | `CRTSettings.shared`, persistence to `UserDefaults`, presets, change notifications |
 | `Sources/StatusBarController.swift` | The whole UI: status item, panel contents, SwiftUI views, About panel |
 | `Sources/StatusItemIcon.swift` | The menu bar glyph, a screen and its stand drawn in code on whole pixels; the panel header shows it too |
+| `Sources/DropLanding.swift` | Glides a dropped preset into its place: gives the drag image the place's frame, through SwiftUI's private drop view (brandbook 7.18) |
 | `Sources/UpdateChecker.swift` | The daily GitHub release check, the one-per-version notification and the numeric version comparison |
 | `Sources/MenuBarPanel.swift` | The menu bar panel itself. A borderless `NSPanel` over `NSVisualEffectView`, so the corner radius is the app's to set. Owns click-outside, Escape and deactivation dismissal |
 
@@ -231,11 +233,14 @@ No arrow and no open or close animation, because macOS 27's own menu bar panels 
   other Imperator apps. With both sections open and many saved presets it can run past the
   bottom of a small display.
 - Effect parameters are global. Per-screen settings cover on and off, nothing more.
+- The glide of a dropped preset goes through a private SwiftUI view. If a macOS update changes
+  that view, the drop still works but the row lands with a jump.
 - Not notarized, so every update needs the Gatekeeper right-click again.
 
 ## Third-party
 
-None. AppKit, SwiftUI, Metal, MetalKit, QuartzCore, ServiceManagement and UserNotifications only.
+None. Apple's own frameworks only: AppKit, Foundation, SwiftUI, Combine, Observation, Metal,
+MetalKit, QuartzCore, ServiceManagement, UserNotifications and the Objective-C runtime.
 
 ## App details
 

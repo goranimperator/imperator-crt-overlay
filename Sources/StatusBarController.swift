@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Observation
 import SwiftUI
 import ServiceManagement
@@ -466,6 +467,8 @@ struct PresetListView: View {
     let onRename: (String) -> Void
 
     private static let rowSpacing: CGFloat = 4
+    /// Where each of your presets sits, so a dropped row glides into its place (`DropLanding`).
+    @State private var rowFrames = RowFrames<PresetData.ID>()
     /// Brand book 7.18, the house settle, for the VoiceOver moves.
     private static let settle = Animation.spring(response: 0.32, dampingFraction: 0.8)
 
@@ -473,6 +476,7 @@ struct PresetListView: View {
         VStack(spacing: Self.rowSpacing) {
             ForEach(movable) { preset in
                 userRow(preset)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rowFrames.byID[preset.id] = $0 }
             }
             .reorderable()
             ForEach(fixed) { preset in
@@ -484,8 +488,18 @@ struct PresetListView: View {
         .reorderContainer(for: PresetData.self, isEnabled: movable.count > 1) { difference in
             var next = movable
             difference.apply(to: &next)
+            // Also for a drop back into its own place: the row glides there.
+            DropLanding.target = rowFrames.landing(of: difference.sources.first, in: next.map(\.id),
+                                                   oldOrder: movable.map(\.id))
             guard next.map(\.id) != movable.map(\.id) else { return }
             vm.reorderPresets(to: next.map(\.name))
+        }
+        .onDropSessionUpdated { session in
+            switch session.phase {
+            case .entering: DropLanding.prepare(); rowFrames.dragEntered()
+            case .ended, .dataTransferCompleted: DropLanding.target = nil
+            default: break
+            }
         }
     }
 
@@ -803,9 +817,34 @@ final class LaunchAtLogin {
     static let shared = LaunchAtLogin()
 
     private(set) var isEnabled = SMAppService.mainApp.status == .enabled
+    @ObservationIgnored private var observer: NSObjectProtocol?
+    /// Each read takes a ticket, and only the newest may write: a read started before a
+    /// click could otherwise land after it and turn the switch back.
+    @ObservationIgnored private var generation = 0
 
+    /// One observer for the whole app: each switch used to refresh on every activation.
+    private init() {
+        observer = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+    }
+
+    /// Asks the login items service off the main thread; the answer lands on main.
     func refresh() {
-        isEnabled = SMAppService.mainApp.status == .enabled
+        generation += 1
+        let ticket = generation
+        Task {
+            let enabled = await Self.readStatus()
+            guard ticket == generation, isEnabled != enabled else { return }
+            isEnabled = enabled
+        }
+    }
+
+    @concurrent
+    nonisolated private static func readStatus() async -> Bool {
+        return SMAppService.mainApp.status == .enabled
     }
 
     /// The click, and the only path that writes.
@@ -843,9 +882,6 @@ struct LaunchAtLoginToggle: View {
         .foregroundStyle(.primary)
         // Login Items can change in System Settings: read macOS again whenever it shows.
         .onAppear { login.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            login.refresh()
-        }
     }
 }
 
@@ -987,7 +1023,7 @@ struct AboutView: View {
             // Brandbook 10.3: 1986 to the current year, never a hard-coded end year.
             Text("\u{00A9} 1986-\(Calendar.current.component(.year, from: Date())) Goran Imperator")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             // Brandbook 10.3: the version line's colour, never red, never underlined.
             // A Button, so the link is reachable by keyboard as well as the mouse.
             Button {
@@ -1123,8 +1159,7 @@ class StatusBarController: NSObject {
 
     private func showPopover() {
         guard let button = statusItem.button else { return }
-        // AppKit runs this on the main thread; the app builds in Swift 5 mode.
-        MainActor.assumeIsolated { LaunchAtLogin.shared.refresh() }
+        LaunchAtLogin.shared.refresh()
         panel.show(from: button)
         // Active and key, or AppKit draws the switches in their inactive grey and
         // Escape goes to the app in front (brandbook 6.1).

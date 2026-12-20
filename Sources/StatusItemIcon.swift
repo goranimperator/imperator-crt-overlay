@@ -8,7 +8,11 @@ import AppKit
 /// 2x and stay sharp. Imperator AirDrop's glyph is 13.1pt tall. The canvas is 16pt with
 /// the spare points below the glyph: an even height centres without a half-pixel round
 /// down, and the glyph then spans the same rows as AirDrop's in a 30pt menu bar.
-enum StatusItemIcon {
+///
+/// `nonisolated` because AppKit may call the drawing handler on whatever thread draws the
+/// image (NSImage.h). Under the app's main-actor default the handler carried a main-thread
+/// check: measured, a draw on a background thread trapped (SIGTRAP), where Swift 5 drew it.
+nonisolated enum StatusItemIcon {
     static func make() -> NSImage {
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
             NSColor.black.setStroke()
