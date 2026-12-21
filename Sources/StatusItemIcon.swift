@@ -12,6 +12,10 @@ import AppKit
 /// `nonisolated` because AppKit may call the drawing handler on whatever thread draws the
 /// image (NSImage.h). Under the app's main-actor default the handler carried a main-thread
 /// check: measured, a draw on a background thread trapped (SIGTRAP), where Swift 5 drew it.
+///
+/// Drawn rather than an SF Symbol: this is the app's own mark, in the menu bar and the
+/// panel header, and it has to read as this app at a glance (brandbook 8.1). The nearest
+/// symbol, `display`, would make it look like any display setting (D-88, Goran 2026-12-21).
 nonisolated enum StatusItemIcon {
     static func make() -> NSImage {
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
