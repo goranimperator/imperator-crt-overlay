@@ -15,7 +15,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(0, forKey: "AppleAccentColor")
 
         // Set process name
-        ProcessInfo.processInfo.setValue("Imperator CRT Overlay", forKey: "processName")
+        ProcessInfo.processInfo.processName = "Imperator CRT Overlay"
 
         guard let device = MTLCreateSystemDefaultDevice() else {
             let alert = NSAlert()

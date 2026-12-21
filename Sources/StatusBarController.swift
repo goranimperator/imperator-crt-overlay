@@ -246,7 +246,7 @@ struct PopoverContentView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
             Spacer()
-            Toggle("", isOn: $vm.isActive)
+            Toggle("Activate", isOn: $vm.isActive)
                 .toggleStyle(.switch)
                 .tint(AppColors.brand)
                 // Anchored trailing, not centred. `scaleEffect` shrinks what is
@@ -290,7 +290,7 @@ struct PopoverContentView: View {
                         Text(name)
                             .font(.system(size: 13))   // brandbook 3.2: labels in rows are 13pt
                         Spacer()
-                        Toggle("", isOn: Binding(
+                        Toggle(name, isOn: Binding(
                             get: { vm.enabledScreens.contains(displayID) },
                             set: { _ in vm.toggleScreen(displayID) }
                         ))
@@ -689,7 +689,7 @@ struct PresetRow: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(AppColors.brand))
+                            .background { Capsule().fill(AppColors.brand) }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(PressedButtonStyle())
@@ -871,7 +871,7 @@ struct LaunchAtLoginToggle: View {
             Text("Open at Login")
                 .font(.caption)
             // A binding with an action, never onChange: the click is the only write.
-            Toggle("", isOn: Binding(get: { isOn }, set: { login.set($0) }))
+            Toggle("Open at Login", isOn: Binding(get: { isOn }, set: { login.set($0) }))
                 .toggleStyle(.switch)
                 .tint(AppColors.brand)
                 .scaleEffect(0.55, anchor: .leading)
@@ -933,7 +933,7 @@ struct UpdatesSection: View {
                 Text("Check for updates")
                     .font(.caption)
                 Spacer()
-                Toggle("", isOn: $checkForUpdates)
+                Toggle("Check for updates", isOn: $checkForUpdates)
                     .toggleStyle(.switch)
                     .tint(AppColors.brand)
                     .scaleEffect(0.55, anchor: .trailing)
@@ -986,10 +986,12 @@ struct UpdatesSection: View {
 /// Brandbook 7.1: a button has no hover state. Full opacity at all times; the
 /// only feedback is 0.7 while the mouse button is held down.
 struct PressedButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.primary)
-            .opacity(configuration.isPressed ? 0.7 : 1.0)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1.0) : 0.4)
     }
 }
 
