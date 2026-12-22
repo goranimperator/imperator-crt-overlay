@@ -41,12 +41,15 @@ so macOS cannot vouch for it. It is provided as is, with no warranty, under the 
 Download the zip from [Releases](https://github.com/goranimperator/imperator-crt-overlay/releases),
 unpack it, and drag `Imperator CRT Overlay.app` into `/Applications`.
 
-The app is ad-hoc signed, so Gatekeeper blocks the first launch. Right-click the app and
-choose Open, then Open again in the dialog. Or clear the quarantine flag yourself:
+The app is ad-hoc signed, so Gatekeeper blocks the first launch. Clear the quarantine flag:
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Imperator CRT Overlay.app"
 ```
+
+Or open the app once and choose **Done**. Then open **System Settings > Privacy & Security**, scroll
+down and choose **Open Anyway**. Right-clicking the app and choosing **Open** no longer gets past
+Gatekeeper.
 
 ## Permissions
 
@@ -235,7 +238,8 @@ No arrow and no open or close animation, because macOS 27's own menu bar panels 
 - Effect parameters are global. Per-screen settings cover on and off, nothing more.
 - The glide of a dropped preset goes through a private SwiftUI view. If a macOS update changes
   that view, the drop still works but the row lands with a jump.
-- Not notarized, so every update needs the Gatekeeper right-click again.
+- Not notarized, so Gatekeeper blocks every downloaded update too. Clear the quarantine flag as in
+  Install.
 
 ## Third-party
 

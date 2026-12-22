@@ -4,5 +4,6 @@ do. A preset you drag to a new place glides into it instead of jumping there. Th
 in the About panel is easier to read. Your settings and presets are unchanged.
 Requires macOS 27.3.
 
-Ad-hoc signed, so Gatekeeper blocks the first launch: right-click the app and choose Open, or
-run `xattr -dr com.apple.quarantine "/Applications/Imperator CRT Overlay.app"`.
+Ad-hoc signed, so Gatekeeper blocks the first launch. To open the app, run
+`xattr -dr com.apple.quarantine "/Applications/Imperator CRT Overlay.app"`. Or open it once,
+choose Done, and then choose Open Anyway in System Settings > Privacy & Security.
